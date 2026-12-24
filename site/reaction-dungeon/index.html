@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>萬物反應地牢</title>
+<meta name="claude:search" content="萬物反應地牢：像素風俯視角肉鴿動作遊戲。拖曳移動、點地面丟瓶子，讓油、水、火、電、冰、毒氣互相反應來打倒怪物，過 20 個房間。有反應圖鑑、遺物、瓶子混合和頭目。A top-down pixel roguelite where every material reacts with every other.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#15111c;--slab:#2a2236;--slab2:#3a3049;--line:#0b0810;--ink:#f6efe2;--dim:#b9adc4;--fire:#ff8a2a;--acid:#b8ec3c;--ice:#8fdcf6;--r1:#cfc6d8;--r2:#6cc4ff;--r3:#ffc83c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+canvas{image-rendering:pixelated}[hidden]{display:none!important}
+#app{height:100dvh;display:flex;flex-direction:column;align-items:center;margin:0 auto;position:relative}
+#top{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:8px 10px 6px}
+#hp{height:24px;background:var(--line);position:relative;border:3px solid var(--line);box-shadow:0 0 0 2px var(--slab2)}
+#hp i{position:absolute;inset:0;background:#e8404c;transform-origin:left;box-shadow:inset 0 5px 0 #ff7a78,inset 0 -4px 0 #a82440}
+#hp b{position:absolute;inset:0;text-align:center;font-size:13px;line-height:18px;font-weight:900;text-shadow:0 2px 0 #0008}
+#where{font-size:13px;font-weight:700;white-space:nowrap;color:var(--dim)}#gold{font-weight:900;color:var(--r3);font-size:15px}
+.sq{width:44px;height:36px;background:var(--slab);font-weight:900;font-size:13px;box-shadow:inset 0 -4px 0 #0005,inset 0 2px 0 #fff2}
+#stage{overflow:hidden;flex:1;min-height:0;width:100%;position:relative;display:flex;touch-action:none}
+#wrap{position:absolute;left:0;top:0;will-change:transform;touch-action:none}#wrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#fx{pointer-events:none}
+#bot{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 10px 10px}
+.slot{position:relative;height:74px;background:var(--slab);padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 -5px 0 #0005,inset 0 2px 0 #fff2;overflow:hidden}
+.slot canvas{width:36px;height:36px}.slot span{font-size:13px;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:0 2px}
+.slot.on{background:#5a3a2a;box-shadow:inset 0 0 0 3px var(--fire),inset 0 -8px 0 #0004}.slot.empty{opacity:.4}
+.slot i{position:absolute;left:0;right:0;bottom:0;background:#0b0810cc;pointer-events:none}
+.slot.no{animation:no .25s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#ban{position:absolute;left:0;right:0;top:8px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.found{background:var(--line);padding:5px 12px 6px 8px;display:flex;gap:8px;align-items:center;box-shadow:0 0 0 2px var(--acid);animation:pop .2s;max-width:94%}
+.found b{color:var(--acid);font-weight:900;font-size:15px;line-height:1.25;display:block}.found small{font-size:13px;color:var(--dim);line-height:1.3;display:block}
+.dots{display:flex;gap:2px;flex:none}.dot{width:14px;height:14px;box-shadow:inset 0 -4px 0 #0004,inset 0 2px 0 #fff5}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+#chain{position:absolute;right:8px;bottom:8px;text-align:right;pointer-events:none;font-weight:900;color:var(--fire);font-size:34px;line-height:1;text-shadow:0 3px 0 var(--line),2px 0 0 var(--line),-2px 0 0 var(--line);opacity:0;transition:opacity .2s}
+#chain small{display:block;font-size:14px;color:var(--ink);margin-bottom:3px}
+#boss{position:absolute;left:8%;right:8%;top:12px;height:16px;background:var(--line);border:3px solid var(--line);display:none}#boss i{position:absolute;inset:0;background:var(--r3);transform-origin:left}#boss b{position:absolute;top:13px;left:0;right:0;text-align:center;font-size:14px;font-weight:900;text-shadow:0 2px 0 var(--line)}
+#ov{position:absolute;inset:0;background:#0f0b16e8;display:none;flex-direction:column;align-items:center;overflow-y:auto;padding:18px 14px;z-index:5;touch-action:pan-y}
+#ov.on{display:flex}#ov>div{width:100%;max-width:460px;margin:auto}
+h1,h2{margin:0;font-weight:900;line-height:1.1}h2{font-size:32px;margin-bottom:4px}p{margin:0 0 12px}.dim{color:var(--dim)}
+.card{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;width:100%;text-align:left;background:var(--slab);padding:12px;margin-bottom:10px;box-shadow:inset 0 -5px 0 #0005,inset 0 2px 0 #fff2;align-items:start}
+.card canvas{width:52px;height:52px}.card b{font-weight:900;font-size:18px;line-height:1.25;display:block}.card em{font-style:normal;font-size:14px;color:var(--dim);line-height:1.45;display:block}
+.card.r2 b{color:var(--r2)}.card.r3 b{color:var(--r3)}.card:disabled{opacity:.4}.card u{text-decoration:none;color:var(--acid);font-size:14px;line-height:1.4;display:block;margin-top:3px;font-weight:700}
+.go{display:block;width:100%;min-height:52px;background:var(--fire);color:#1d0f06;font-weight:900;font-size:19px;box-shadow:inset 0 -6px 0 #0003,inset 0 3px 0 #fff5;margin-top:8px}
+.go.b{background:var(--slab2);color:var(--ink);font-size:16px;min-height:46px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.price{float:right;color:var(--r3);font-weight:900}
+#cod{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}#cod div{background:var(--slab);padding:8px;font-size:13px;line-height:1.4}#cod div b{display:block;font-weight:900;font-size:15px;line-height:1.3;color:var(--acid)}#cod .q{opacity:.45}#cod .q b{color:var(--dim)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button{min-height:40px;padding:0 12px;background:var(--slab);font-weight:700;font-size:14px}.tabs .on{background:var(--acid);color:#17210a}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.nums div{background:var(--slab);padding:8px;text-align:center;font-size:13px;color:var(--dim)}.nums b{display:block;font-size:26px;line-height:1.2;font-weight:900;color:var(--ink)}
+#title{position:absolute;inset:0;z-index:4;display:none;flex-direction:column;justify-content:space-between;align-items:center;padding:26px 16px 18px;background:linear-gradient(#0f0b16d0,#0f0b1600 38%,#0f0b1600 48%,#0f0b16f0 78%)}
+#title.on{display:flex}#logo{width:min(92%,440px);height:auto}#menu{width:100%;max-width:420px}
+#heroes{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-bottom:2px}#heroes button{flex:none;width:64px;scroll-snap-align:start;background:var(--slab);padding:4px 0;font-size:13px;font-weight:700}#heroes canvas{width:44px;height:44px}#heroes .on{box-shadow:inset 0 0 0 3px var(--fire)}#heroes .lock canvas{filter:brightness(0) opacity(.6)}
+#hd{min-height:48px;font-size:15px;margin:4px 0}
+#tip{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:92%;max-width:420px;background:var(--ink);color:#1a1222;font-weight:900;font-size:18px;line-height:1.35;padding:10px 14px;text-align:center;display:none;box-shadow:0 5px 0 var(--line);z-index:3}
+#skip{position:absolute;right:8px;top:8px;display:none;background:var(--slab);padding:8px 14px;font-weight:700;font-size:14px;z-index:3}
+#hand{position:absolute;width:64px;height:64px;pointer-events:none;display:none;z-index:9;left:0;top:0;margin:-6px 0 0 -20px}
+#say{position:absolute;left:0;right:0;bottom:22%;text-align:center;font-weight:900;font-size:17px;text-shadow:0 2px 0 var(--line),0 0 8px #000;pointer-events:none;opacity:0;transition:opacity .3s;padding:0 12px}
+@media (prefers-reduced-motion:reduce){.found,.slot.no{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><div id="hp"><i></i><b></b></div><span id="where"></span><span id="gold"></span><button class="sq" id="pause">選單</button></div>
+  <div id="stage"><div id="wrap"><canvas id="cv" width="256" height="352"></canvas><canvas id="fx"></canvas></div>
+    <div id="boss"><i></i><b></b></div><div id="ban"></div><div id="say"></div><div id="chain"></div><div id="tip"></div><button id="skip">跳過教學</button></div>
+  <div id="bot"></div>
+  <div id="title"><canvas id="logo"></canvas><div id="menu"><div id="heroes"></div><div id="hd"></div><button class="go" id="cont" hidden>繼續上次的冒險</button><button class="go" id="start">進入地牢</button><div class="row"><button class="go b" id="bcod">反應圖鑑</button><button class="go b" id="btut">重看教學</button></div></div></div>
+  <div id="ov"></div>
+  <canvas id="hand" width="16" height="16"></canvas>
+</div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+<script src="sprites.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

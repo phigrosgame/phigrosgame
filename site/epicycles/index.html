@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>傅立葉本輪分解器</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Bebas+Neue&display=swap');
+:root { --bg:#08070a; --surface:#0f0d14; --border:rgba(180,140,255,0.15); --purple:#b87fff; --pink:#ff6eb4;
+  --gold:#ffd166; --teal:#06d6a0; --text:#e0d8f0; --dim:#8d7ba3; }
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'JetBrains Mono',monospace; min-height:100vh;
+  display:flex; flex-direction:column; overflow-x:hidden; }
+header { padding:20px 28px; border-bottom:1px solid var(--border); display:flex; align-items:baseline; gap:4px 16px; flex-wrap:wrap; }
+h1 { font-family:'Bebas Neue',sans-serif; font-size:2rem; letter-spacing:0.1em;
+  background:linear-gradient(135deg,var(--purple),var(--pink)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.subtitle { font-size:0.75rem; color:var(--dim); }
+.layout { flex:1; display:grid; grid-template-columns:300px minmax(0,1fr); grid-template-rows:1fr auto; min-height:0; }
+.sidebar { border-right:1px solid var(--border); display:flex; flex-direction:column; }
+.section { padding:16px; border-bottom:1px solid var(--border); }
+.sec-title { font-size:0.75rem; color:var(--purple); margin-bottom:10px; }
+.drop-area { border:1px dashed var(--dim); border-radius:4px; padding:20px 12px; text-align:center; cursor:pointer; transition:all 0.25s; }
+.drop-area:hover, .drop-area.over { border-color:var(--purple); background:rgba(184,127,255,0.05); }
+.drop-area input { display:none; }
+.drop-icon { font-size:1.8rem; margin-bottom:6px; }
+.drop-text { font-size:0.75rem; color:var(--dim); line-height:1.6; }
+.drop-text strong { color:var(--text); display:block; }
+#msg { font-size:0.75rem; color:var(--pink); margin-top:8px; }
+#thumbWrap { display:none; margin-top:10px; border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+#thumbWrap img { width:100%; max-height:200px; object-fit:contain; display:block; background:#fff; }
+.ctrl { margin-bottom:12px; }
+.ctrl-head { display:flex; justify-content:space-between; margin-bottom:5px; }
+.ctrl-name { font-size:0.72rem; color:var(--dim); }
+.ctrl-val { font-size:0.72rem; color:var(--gold); }
+input[type=range] { width:100%; -webkit-appearance:none; height:3px; border-radius:2px; outline:none; cursor:pointer;
+  background:linear-gradient(to right,var(--purple) var(--p,50%),#2a2035 var(--p,50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+  background:var(--purple); box-shadow:0 0 8px var(--purple); }
+.btn-row, .toggle-row { display:flex; gap:8px; flex-wrap:wrap; }
+.toggle-row { margin-top:8px; }
+.btn, .tog { flex:1; padding:10px 6px; font-family:inherit; font-size:0.72rem; border:1px solid; cursor:pointer; background:transparent; white-space:nowrap; }
+.btn-run { border-color:var(--purple); color:var(--purple); }
+.btn-stop { border-color:var(--pink); color:var(--pink); }
+.btn-clear, .tog { border-color:var(--dim); color:var(--dim); }
+.tog.active { border-color:var(--gold); color:var(--gold); background:rgba(255,209,102,0.08); }
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.stat-cell { background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:3px; }
+.stat-label { font-size:0.7rem; color:var(--dim); }
+.stat-val { font-size:0.9rem; color:var(--teal); margin-top:2px; }
+.canvas-area { position:relative; background:var(--surface); overflow:hidden; min-height:360px; }
+#mainCanvas { position:absolute; inset:0; width:100%; height:100%; }
+.canvas-hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column;
+  gap:10px; color:var(--dim); font-size:0.8rem; pointer-events:none; transition:opacity 0.4s; }
+.canvas-hint .big { font-size:3rem; }
+.eq-panel { grid-column:1/-1; border-top:1px solid var(--border); max-height:240px; overflow-y:auto; }
+.eq-panel-header { padding:10px 20px; display:flex; justify-content:space-between; align-items:center;
+  border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--bg); z-index:2; }
+.eq-panel-title { font-size:0.75rem; color:var(--purple); }
+.eq-copy { font:0.72rem 'JetBrains Mono',monospace; color:var(--dim); cursor:pointer; border:none; background:transparent; padding:6px; }
+.eq-body { padding:12px 20px; }
+.eq-main { font-size:0.8rem; color:var(--gold); line-height:2; margin-bottom:10px; }
+.eq-terms { display:flex; flex-wrap:wrap; gap:6px; }
+.eq-term { font-size:0.7rem; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:3px; padding:4px 8px; }
+.eq-term .freq { color:var(--purple); } .eq-term .amp { color:var(--pink); } .eq-term .phi { color:var(--teal); }
+@media(max-width:760px){ .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto} .sidebar{border-right:0} .canvas-area{height:100vw;grid-row:1} }
+</style>
+</head>
+<body>
+<header>
+  <h1>EPICYCLE DECOMPOSER</h1>
+  <span class="subtitle">圖形 → 輪廓 → 傅立葉級數 → 旋轉向量動畫</span>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="section">
+      <div class="sec-title">① 載入圖像</div>
+      <div class="drop-area" id="dropArea">
+        <input type="file" id="fileIn" accept="image/*">
+        <div class="drop-icon">🖼</div>
+        <div class="drop-text"><strong>點擊或拖曳圖片</strong>偵測輪廓後自動分解</div>
+      </div>
+      <div id="msg"></div>
+      <div id="thumbWrap"><img id="thumb" src="" alt=""></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">② 參數設定</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">傅立葉項數</span><span class="ctrl-val" id="nTermsVal">80</span></div>
+        <input type="range" id="nTerms" min="5" max="300" value="80" oninput="updateSlider(this,'nTermsVal',v=>v)" onchange="recompute()">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">輪廓採樣點</span><span class="ctrl-val" id="nSampVal">512</span></div>
+        <input type="range" id="nSamp" min="64" max="2048" value="512" step="64" oninput="updateSlider(this,'nSampVal',v=>v)" onchange="recompute()">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">動畫速度</span><span class="ctrl-val" id="speedVal">1.0×</span></div>
+        <input type="range" id="speedRange" min="1" max="20" value="5" oninput="updateSpeed(this)">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">筆跡保留</span><span class="ctrl-val" id="trailVal">100%</span></div>
+        <input type="range" id="trailRange" min="10" max="100" value="100" oninput="updateSlider(this,'trailVal',v=>v+'%')">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">③ 控制</div>
+      <div class="btn-row">
+        <button class="btn btn-run" onclick="startAnim()">▶ 開始</button>
+        <button class="btn btn-stop" onclick="stopAnim()">■ 暫停</button>
+        <button class="btn btn-clear" onclick="clearTrail()">⌫ 清除軌跡</button>
+      </div>
+      <div class="toggle-row">
+        <button class="tog active" id="togEpi" onclick="toggleEpi()">顯示本輪</button>
+        <button class="tog active" id="togOrig" onclick="toggleOrig()">顯示原圖</button>
+        <button class="tog active" id="togTrail" onclick="toggleTrail()">顯示軌跡</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">統計</div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-label">使用項數</div><div class="stat-val" id="statTerms">—</div></div>
+        <div class="stat-cell"><div class="stat-label">最大振幅</div><div class="stat-val" id="statAmp">—</div></div>
+        <div class="stat-cell"><div class="stat-label">輪廓點數</div><div class="stat-val" id="statPts">—</div></div>
+        <div class="stat-cell"><div class="stat-label">近似誤差</div><div class="stat-val" id="statErr">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-area" id="canvasArea">
+    <canvas id="mainCanvas"></canvas>
+    <div class="canvas-hint" id="hint"><span class="big">〇</span><span>上傳圖片以開始分解</span></div>
+  </div>
+
+  <div class="eq-panel">
+    <div class="eq-panel-header">
+      <span class="eq-panel-title">傅立葉級數方程式</span>
+      <button class="eq-copy" onclick="copyEq()">複製方程式 ↗</button>
+    </div>
+    <div class="eq-body">
+      <div class="eq-main" id="eqMain">— 載入圖片後自動生成 —</div>
+      <div class="eq-terms" id="eqTerms"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let coeffs = [], contourPts = [], origPath = [], trail = [];
+let animId = null, t = 0, lastTime = null;
+let showEpi = true, showOrig = true, showTrail = true, speedMult = 1.0;
+const $ = id => document.getElementById(id);
+const canvas = $('mainCanvas'), ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const area = $('canvasArea');
+  canvas.width = area.clientWidth;
+  canvas.height = area.clientHeight;
+}
+window.addEventListener('resize', () => { resizeCanvas(); if (coeffs.length) drawFrame(); });
+resizeCanvas();
+
+// ── Upload & contour extraction ──
+const dropArea = $('dropArea'), fileIn = $('fileIn');
+dropArea.addEventListener('click', () => fileIn.click());
+fileIn.addEventListener('click', e => e.stopPropagation());
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('over'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('over'));
+dropArea.addEventListener('drop', e => {
+  e.preventDefault(); dropArea.classList.remove('over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileIn.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      $('thumb').src = ev.target.result;
+      $('thumbWrap').style.display = 'block';
+      processImage(img);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function processImage(img) {
+  const size = 512, threshold = 180;
+  const oc = document.createElement('canvas');
+  oc.width = oc.height = size;
+  const octx = oc.getContext('2d');
+  const sc = Math.min(size / img.width, size / img.height) * 0.9;
+  octx.fillStyle = '#fff';
+  octx.fillRect(0, 0, size, size);
+  octx.drawImage(img, (size - img.width * sc) / 2, (size - img.height * sc) / 2, img.width * sc, img.height * sc);
+  const idata = octx.getImageData(0, 0, size, size).data;
+  const gray = new Uint8Array(size * size);
+  for (let i = 0; i < size * size; i++)
+    gray[i] = Math.round(0.299 * idata[i*4] + 0.587 * idata[i*4+1] + 0.114 * idata[i*4+2]);
+
+  const contour = traceContour(gray, size, threshold);
+  if (contour.length < 10) {
+    $('msg').textContent = '無法偵測到輪廓，請嘗試對比度更高的圖片（黑色線條在白色背景上效果最好）';
+    return;
+  }
+  $('msg').textContent = '';
+  contourPts = contour;
+  $('hint').style.opacity = '0';
+  recompute();
+}
+
+function recompute() {
+  if (!contourPts.length) return;
+  origPath = resamplePath(contourPts, parseInt($('nSamp').value));
+  $('statPts').textContent = origPath.length;
+  computeFFT(origPath);
+  startAnim();
+}
+
+function traceContour(gray, size, threshold) {
+  let sx = -1, sy = -1;
+  outer: for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      if (gray[y*size+x] < threshold) { sx = x; sy = y; break outer; }
+  if (sx < 0) return [];
+  const contour = [], dirs = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  let cx = sx, cy = sy, dir = 0;
+  for (let iter = 0; iter < 20000; iter++) {
+    if (iter > 10 && cx === sx && cy === sy) break;
+    contour.push({ x: cx - size/2, y: cy - size/2 });
+    let found = false;
+    for (let d = 0; d < 8; d++) {
+      const nd = (dir + d) % 8, nx = cx + dirs[nd][0], ny = cy + dirs[nd][1];
+      if (nx >= 0 && nx < size && ny >= 0 && ny < size && gray[ny*size+nx] < threshold) {
+        cx = nx; cy = ny; dir = (nd + 5) % 8; found = true; break;
+      }
+    }
+    if (!found) break;
+  }
+  return contour;
+}
+
+function resamplePath(pts, n) {
+  const lens = [0];
+  for (let i = 1; i < pts.length; i++)
+    lens.push(lens[i-1] + Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y));
+  const total = lens[lens.length-1], result = [];
+  for (let i = 0; i < n; i++) {
+    const target = (i / n) * total;
+    let lo = 0, hi = lens.length - 1;
+    while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (lens[mid] <= target) lo = mid; else hi = mid; }
+    const u = (target - lens[lo]) / (lens[hi] - lens[lo] + 1e-9);
+    result.push({ x: pts[lo].x + u * (pts[hi].x - pts[lo].x), y: pts[lo].y + u * (pts[hi].y - pts[lo].y) });
+  }
+  return result;
+}
+
+// ── DFT：X[k] = Σ x[n] e^{-j2πkn/N} ──
+function computeFFT(pts) {
+  const N = pts.length, half = Math.min(Math.floor(parseInt($('nTerms').value) / 2), (N >> 1) - 1), result = [];
+  for (let ki = -half; ki <= half; ki++) {
+    let re = 0, im = 0;
+    for (let n = 0; n < N; n++) {
+      const a = -2 * Math.PI * ki * n / N, c = Math.cos(a), s = Math.sin(a);
+      re += pts[n].x * c - pts[n].y * s;
+      im += pts[n].x * s + pts[n].y * c;
+    }
+    re /= N; im /= N;
+    result.push({ freq: ki, amp: Math.hypot(re, im), phase: Math.atan2(im, re), re, im });
+  }
+  result.sort((a, b) => b.amp - a.amp);
+  coeffs = result;
+  $('statTerms').textContent = coeffs.length;
+  $('statAmp').textContent = coeffs[0].amp.toFixed(1);
+  $('statErr').textContent = estimateError(pts).toFixed(2) + 'px';
+  buildEquationDisplay();
+}
+
+function estimateError(pts) {
+  let total = 0;
+  pts.forEach((p, n) => {
+    let x = 0, y = 0;
+    for (const c of coeffs) {
+      const a = 2 * Math.PI * c.freq * n / pts.length + c.phase;
+      x += c.amp * Math.cos(a); y += c.amp * Math.sin(a);
+    }
+    total += Math.hypot(x - p.x, y - p.y);
+  });
+  return total / pts.length;
+}
+
+// ── Equation display ──
+function buildEquationDisplay() {
+  let s = 'z(t) = ' + coeffs.slice(0, 8).map(c =>
+    `<span style="color:var(--pink)">${c.amp.toFixed(2)}</span>·e<sup>j(2π·<span style="color:var(--purple)">${c.freq}</span>t + <span style="color:var(--teal)">${c.phase.toFixed(3)}</span>)</sup>`).join(' + ');
+  if (coeffs.length > 8) s += ` + ···(共${coeffs.length}項)`;
+  $('eqMain').innerHTML = s;
+  $('eqTerms').innerHTML = coeffs.slice(0, 40).map(c =>
+    `<div class="eq-term"><span class="freq">f=${c.freq}</span> <span class="amp">A=${c.amp.toFixed(2)}</span> <span class="phi">φ=${c.phase.toFixed(2)}</span></div>`).join('');
+}
+
+function copyEq() {
+  const lines = ['z(t) = Σ Aₙ · exp(j(2π·fₙ·t + φₙ))', '', '項數\t頻率(f)\t振幅(A)\t相位(φ)'];
+  coeffs.slice(0, 60).forEach((c, i) => lines.push(`${i+1}\t${c.freq}\t${c.amp.toFixed(4)}\t${c.phase.toFixed(4)}`));
+  const btn = document.querySelector('.eq-copy');
+  navigator.clipboard.writeText(lines.join('\n')).then(() => btn.textContent = '✓ 已複製！', () => btn.textContent = '複製失敗');
+  setTimeout(() => btn.textContent = '複製方程式 ↗', 1500);
+}
+
+// ── Animation ──
+function startAnim() {
+  if (!coeffs.length) return;
+  stopAnim();
+  trail = []; t = 0; lastTime = null;
+  animId = requestAnimationFrame(loop);
+}
+function stopAnim() { if (animId) { cancelAnimationFrame(animId); animId = null; } }
+function clearTrail() { trail = []; }
+function loop(ts) {
+  if (lastTime === null) lastTime = ts;
+  const dt = Math.min((ts - lastTime) / 1000, 0.05);
+  lastTime = ts;
+  t = (t + dt * speedMult * 0.3) % 1;
+  drawFrame();
+  animId = requestAnimationFrame(loop);
+}
+
+// ── Draw ──
+function drawFrame() {
+  const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2;
+  const S = Math.min(1, W / 540, H / 540);   // 小螢幕縮小，避免畫出界
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)'; ctx.lineWidth = 1;
+  for (let x = cx % 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = cy % 40; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  if (showOrig && origPath.length) {
+    ctx.beginPath();
+    origPath.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](cx + p.x*S, cy + p.y*S));
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255,110,180,0.25)'; ctx.stroke();
+  }
+
+  let px = 0, py = 0;
+  const arms = [];
+  for (const c of coeffs) {
+    const a = 2 * Math.PI * c.freq * t + c.phase;
+    const nx = px + c.amp * Math.cos(a), ny = py + c.amp * Math.sin(a);
+    arms.push({ x1: px, y1: py, x2: nx, y2: ny, amp: c.amp });
+    px = nx; py = ny;
+  }
+
+  const maxTrail = Math.floor(parseInt($('trailRange').value) / 100 * 2000);
+  trail.push({ x: px, y: py });
+  while (trail.length > maxTrail) trail.shift();
+
+  if (showTrail && trail.length > 1) {
+    ctx.lineWidth = 1.5;
+    for (let i = 1; i < trail.length; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + trail[i-1].x*S, cy + trail[i-1].y*S);
+      ctx.lineTo(cx + trail[i].x*S, cy + trail[i].y*S);
+      ctx.strokeStyle = `rgba(184,127,255,${i / trail.length * 0.9})`;
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx + px*S, cy + py*S, 2.5, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+  }
+
+  if (showEpi) for (const m of arms) {
+    ctx.beginPath(); ctx.arc(cx + m.x1*S, cy + m.y1*S, m.amp*S, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(184,127,255,${Math.min(0.3, m.amp / 30)})`; ctx.lineWidth = 0.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + m.x1*S, cy + m.y1*S); ctx.lineTo(cx + m.x2*S, cy + m.y2*S);
+    ctx.strokeStyle = `rgba(255,209,102,${Math.min(0.8, m.amp / 20 + 0.1)})`; ctx.lineWidth = 1; ctx.stroke();
+  }
+}
+
+// ── Controls ──
+function setP(el) { el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'); }
+function updateSlider(el, id, fmt) { $(id).textContent = fmt(parseInt(el.value)); setP(el); }
+function updateSpeed(el) { speedMult = el.value / 5; $('speedVal').textContent = speedMult.toFixed(1) + '×'; setP(el); }
+function toggleEpi()   { showEpi   = !showEpi;   $('togEpi').classList.toggle('active', showEpi); }
+function toggleOrig()  { showOrig  = !showOrig;  $('togOrig').classList.toggle('active', showOrig); }
+function toggleTrail() { showTrail = !showTrail; $('togTrail').classList.toggle('active', showTrail); }
+['nTerms','nSamp','speedRange','trailRange'].forEach(id => setP($(id)));
+</script>
+</body>
+</html>

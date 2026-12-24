@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>會演化的星球</title>
+<meta name="claude:search" content="像素風演化動作遊戲。玩家照顧一群子民，親自操作牠們出獵、升級三選一、合體技能、挑戰五大霸主，從單細胞進化到文明與宇宙貿易。30 個獵場、無盡模式、20 件寶物、身體升級、環境調整與離線演化。Evolution action roguelite god game, pixel art, survivors-like, similar in genre to Spore.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 字型：Cubic 11（俐方體 11 號），SIL Open Font License 1.1，見 OFL.txt -->
+<style>
+@font-face{font-family:Cubic;src:url(cubic11.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--bg:#150d1c;--pan:#2b1b38;--pan2:#3a2649;--edge:#0c0711;--ink:#fdf0d8;--dim:#c3abc0;--hot:#ff6547;--sun:#f7cf4f;--sea:#63c5dd}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Cubic,"DotGothic16","Noto Sans TC","PingFang TC",sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:var(--pan2);border:0;padding:0 12px;min-height:44px;cursor:pointer;box-shadow:inset 0 -4px #0005,inset 0 2px #fff2,0 0 0 2px var(--edge)}
+button:active{transform:translateY(2px);box-shadow:inset 0 2px #0005,0 0 0 2px var(--edge)}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button.hot{background:var(--hot);color:#2a0d10}button:disabled{opacity:.42;cursor:default}
+canvas{image-rendering:pixelated;display:block}h2,h3,p{margin:0;font-weight:400}h2{font-size:22px;line-height:1.2}h3{font-size:18px}small{font-size:13px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+header{display:flex;gap:10px;align-items:center;padding:7px 12px;background:var(--pan);box-shadow:0 2px var(--edge);z-index:3}
+#who{background:none;box-shadow:none;padding:0;text-align:left;flex:1;line-height:1.15;min-height:44px}#who b{font-weight:400;font-size:20px;display:block}#who b::after{content:" ▼";color:var(--dim);font-size:12px}
+#spd{display:flex;gap:3px}#spd button{width:40px;padding:0}#spd .on{background:var(--sea);color:#0d2430}@media(max-width:379px){#spd button{width:34px;font-size:14px}}
+#pw{width:clamp(58px,17vw,120px);text-align:right}
+.mt{display:block;height:9px;background:var(--edge);padding:2px}.mt i{display:block;height:100%;background:var(--sun)}
+#stage{position:relative;overflow:hidden;touch-action:none}#cv{position:absolute;inset:0;width:100%;height:100%}
+#goal{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:10px;align-items:center;background:#2b1b38f2;padding:7px 8px 8px 12px;max-width:560px;margin:auto;text-align:left;width:auto;height:auto}#goal>div{flex:1;line-height:1.25}#goal small{display:block}#goal .mt{margin-top:5px}#goal u{text-decoration:none;background:var(--hot);color:#2a0d10;padding:9px 10px;white-space:nowrap}#gx{font-size:18px}
+#toast{position:absolute;left:0;right:0;top:92px;display:flex;justify-content:center;pointer-events:none;padding:0 12px;z-index:6}#toast div{background:var(--sun);color:#2a1408;padding:9px 14px;box-shadow:0 0 0 2px var(--edge);max-width:440px;animation:pop .25s steps(4)}
+@keyframes pop{from{transform:translateY(-16px);opacity:0}}
+#vw{position:absolute;right:8px;bottom:134px;background:#2b1b38f2}
+#hud{position:absolute;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:#2b1b38f2;box-shadow:0 0 0 2px var(--edge);padding:8px;max-width:560px;margin:auto}#me{width:64px;height:64px;padding:3px;display:grid;place-items:center}
+#hud>div{line-height:1.2}#crow,#erow,#frow{display:grid;grid-template-columns:auto 1fr;gap:0 8px;width:100%;background:none;box-shadow:none;padding:3px 0 0;min-height:0;text-align:left;font-size:14px}#crow .mt,#erow .mt,.fr .mt{grid-column:1/3;margin-top:2px}#crow em,#erow em,.fr em{font-style:normal;text-align:right;color:var(--dim)}.fr{display:grid;grid-template-columns:auto 1fr;font-size:14px;padding-top:3px}
+#ev{min-height:64px;font-size:18px}#ev.glow{animation:gl .8s steps(2) infinite}@keyframes gl{50%{background:var(--sun)}}
+#aim{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:10px;align-items:center;background:var(--ink);color:#2b1b38;padding:9px 9px 9px 12px;box-shadow:0 0 0 2px var(--edge);max-width:560px;margin:auto}#aim span{flex:1}#aim button{color:var(--ink)}
+#sheet{position:absolute;left:0;right:0;bottom:0;height:min(56%,430px);background:var(--pan);box-shadow:0 -3px var(--edge);display:grid;grid-template-rows:auto minmax(0,1fr);z-index:5}#sheet.full{height:calc(100% - 84px)}#sheet>div:first-child{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 4px 12px}
+#panel{overflow-y:auto;padding:4px 12px 14px;touch-action:pan-y;overscroll-behavior:contain}
+nav{display:flex;background:var(--edge);gap:2px;padding-top:2px;z-index:7}nav button{flex:1;display:grid;justify-items:center;align-content:center;gap:2px;min-height:58px;padding:4px 0;font-size:14px;box-shadow:inset 0 2px #fff2}nav .on{color:var(--sun);box-shadow:inset 0 5px var(--sun)}
+[hidden]{display:none!important}
+.dial{display:grid;grid-template-columns:28px minmax(0,1fr) 44px 44px;gap:9px;align-items:center;margin-bottom:7px}.dial>div{line-height:1.2}.dial .bar{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;height:14px;margin-top:4px;position:relative}.bar i{background:var(--edge)}.bar i.f{background:var(--c)}.bar b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:var(--ink)}.dial button{padding:0;font-size:22px}.dial p{display:flex;justify-content:space-between;gap:6px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:8px}.row{display:flex;gap:12px;align-items:center;text-align:left;padding:7px 10px;width:100%}.row>div{flex:1;line-height:1.3}.row canvas{flex:none}.meter{height:8px;background:var(--edge);margin-top:4px;position:relative}.meter i{position:absolute;top:0;bottom:0}.meter.mid::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+em{font-style:normal;font-size:13px;background:var(--hot);color:#2a0d10;padding:1px 6px;margin-left:6px}em.lo{background:#58b368;color:#0c2414}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:10px}.head>div{flex:1;line-height:1.3}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px 14px;margin:10px 0}.stats p{line-height:1.2;font-size:15px;display:flex;justify-content:space-between;flex-wrap:wrap}.stats .meter{width:100%}
+.log{width:100%;background:none;box-shadow:none;text-align:left;padding:7px 0;display:grid;grid-template-columns:minmax(0,1fr);line-height:1.35;border-bottom:2px solid var(--edge)}.log.big{color:var(--sun)}.words{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}.words span{display:grid;gap:4px;justify-items:start}.war{background:#6d1f2a;padding:9px 11px;margin-bottom:8px}.tip{color:var(--dim);margin:0 0 10px}.seg{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.cash{display:flex;justify-content:space-between;gap:8px;font-size:18px;color:var(--sun);margin-bottom:8px}.map{position:relative;height:300px;background:#0f0a1c;box-shadow:0 0 0 2px var(--edge);margin-bottom:12px;background-image:radial-gradient(#fdf0d8 1px,transparent 1px),radial-gradient(#6b4a78 1px,transparent 1px);background-size:53px 47px,31px 37px;background-position:9px 14px,3px 5px}.pl{position:absolute;transform:translate(-50%,-50%);background:none;box-shadow:none;padding:2px;display:grid;justify-items:center;font-size:13px;line-height:1.2}.pl:active{transform:translate(-50%,-46%);box-shadow:none}.pl.on span{background:var(--sun);color:#2a1408}.pl span{padding:0 4px;white-space:nowrap}#ship{position:absolute;margin:-40px 0 0 6px;pointer-events:none}
+.good{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px;align-items:center;margin-bottom:8px;line-height:1.25}.good>i{width:18px;height:18px;box-shadow:inset 0 -4px #0004,0 0 0 2px var(--edge)}
+#modal{position:fixed;inset:0;background:#150d1cd9;display:grid;place-items:center;padding:14px;z-index:20}#modal>div{background:var(--pan);box-shadow:0 0 0 3px var(--edge),0 0 0 6px var(--pan2);padding:14px;width:min(100%,460px);max-height:calc(100dvh - 40px);overflow-y:auto;display:grid;gap:10px}.ban{width:100%;height:auto;box-shadow:0 0 0 2px var(--edge)}.acts{display:grid;gap:9px}.box{background:var(--edge);padding:8px 11px;line-height:1.4}.box small{display:block;color:var(--sun)}.new{background:#23493f}.big{font-size:18px;line-height:1.35}.opt{display:grid;padding:8px 12px;text-align:left;line-height:1.25}.opt.hot small{color:#5a1a1a}
+.road{display:flex;gap:3px;font-size:14px}.road span{flex:1;text-align:center;background:var(--edge);color:var(--dim);padding:5px 0}.road .ok{background:#2f6d4c;color:var(--ink)}.road .now{background:var(--sun);color:#2a1408}
+.task{display:flex;gap:10px;background:var(--edge);padding:8px 11px;line-height:1.3}.task b{font-weight:400;flex:none;width:44px;color:var(--dim)}.task small{display:block;margin-top:2px}.task.ok{color:#8fd6a4}.task.ok b{color:#8fd6a4}.task.now{box-shadow:0 0 0 2px var(--sun)}.task.now b{color:var(--sun)}
+#prog{height:16px;background:var(--edge);padding:3px}#prog i{display:block;height:100%;width:0;background:var(--hot)}.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.nums b{display:block;font-weight:400;font-size:26px;line-height:1.1;color:var(--sun)}
+#guide{position:fixed;inset:0;z-index:30;pointer-events:none}#guide .d{position:absolute;background:#0c0711a6;pointer-events:auto}#ring{position:absolute;box-shadow:0 0 0 4px var(--sun);animation:bl .7s steps(2) infinite}@keyframes bl{50%{box-shadow:0 0 0 7px var(--hot)}}#hand{position:absolute;width:52px;height:60px;animation:tap .8s steps(4) infinite}@keyframes tap{50%{transform:translate(-3px,-9px)}}#say{position:absolute;background:var(--ink);color:#2b1b38;padding:12px 14px;line-height:1.35;width:min(340px,calc(100vw - 24px));box-shadow:0 0 0 3px var(--edge);pointer-events:auto;display:grid;gap:5px}#st{font-size:20px}#sw{color:#5d4359}#ok{color:#2a0d10;margin-top:5px}#skip{background:none;box-shadow:none;color:#765a72;font-size:14px;padding:0;min-height:28px;text-align:left}
+@media(min-width:820px){.open #goal,.open #hud,.open #toast{right:408px}.open #vw{right:408px}#sheet{left:auto;width:400px;top:0;height:auto}#sheet.full{height:auto}nav{justify-content:center}nav button{max-width:130px}}
+@media(max-height:620px){#hud{grid-template-columns:52px minmax(0,1fr) auto}#me{width:52px;height:52px}}
+</style>
+<div id="app">
+ <header><button id="who"><b id="nm">星球</b><small id="yr"></small></button><div id="spd"><button data-s="0" aria-label="暫停">II</button><button data-s="1">1×</button><button data-s="2" id="s2">2×</button><button data-s="5" id="s5">5×</button></div><div id="pw"><small>神力 <span id="pwn"></span></small><span class="mt"><i id="pwb"></i></span></div></header>
+ <div id="stage"><canvas id="cv" aria-label="星球"></canvas>
+  <button id="goal"><div><small id="gc"></small><span id="gx"></span><span class="mt" id="gbar"><i id="gp"></i></span></div><u>怎麼做 <span id="gn"></span></u></button>
+  <div id="toast"></div>
+  <button id="vw"></button>
+  <div id="hud" hidden><button id="me" aria-label="你的子民"></button><div><span id="mn"></span> <small id="ms"></small><button id="crow"><span>舒適度 <span id="cv1"></span></span><em id="cr" style="background:none;padding:0;margin:0"></em><span class="mt"><i id="cb"></i></span></button><div class="fr" id="fr" hidden><span>對你的信任</span><em id="fv" style="background:none;padding:0;margin:0"></em><span class="mt"><i id="fb"></i></span></div><div id="erow"><span id="el"></span><em id="evv" style="background:none;padding:0;margin:0"></em><span class="mt"><i id="eb" style="background:var(--sea)"></i></span></div></div><div id="acts2"><button id="go" class="hot">出獵</button><button id="ev" class="hot">進化</button></div></div>
+  <div id="aim" hidden><span id="aimt"></span><button id="unaim">取消</button></div>
+  <div id="sheet" hidden><div><h2 id="ttl"></h2><div id="sub" hidden></div><button id="shut">關閉</button></div><section id="panel"></section></div>
+ </div>
+ <nav id="nav"></nav>
+</div>
+<style>
+#sub{display:flex;gap:4px;flex:1;margin:0 8px;justify-content:center}#sub button{padding:0 9px;min-height:40px}#sub .on{background:var(--sun);color:#2a1408}#acts2{display:grid;gap:6px}#go{min-height:64px;font-size:20px}#acts2:has(#ev:not([hidden])) #go:not([hidden]){min-height:44px}#acts2:has(#go:not([hidden])) #ev{min-height:44px}
+nav button{position:relative}.dot::after{content:"";position:absolute;right:calc(50% - 20px);top:6px;width:10px;height:10px;background:var(--hot);box-shadow:0 0 0 2px var(--edge)}
+#hunt{position:fixed;inset:0;z-index:15;background:#0c0711;touch-action:none;overflow:hidden}#hc{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#htop{position:absolute;left:8px;right:8px;top:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;pointer-events:none;max-width:640px;margin:auto}#htop .mt{height:16px;position:relative}#htop .mt b{position:absolute;inset:0;font-weight:400;font-size:13px;line-height:16px;text-align:center;text-shadow:1px 1px #000,-1px 1px #000}#hhp{background:#58b368!important}#hxp{background:#4fb4f0!important}.lvx{height:8px!important}#bpause{pointer-events:auto;grid-row:1/3;grid-column:2;width:44px;padding:0;min-height:44px}
+#hline{grid-column:1/3;display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:1.25;text-shadow:1px 1px #000,-1px 1px #000,1px -1px #000,-1px -1px #000}#hline b{font-weight:400;color:#f7cf4f;white-space:nowrap}#hmul{font-size:22px;margin-left:6px}#hmul.hi{color:var(--hot)}#hboss{grid-column:1/3}#hboss small{color:var(--ink);text-shadow:1px 1px #000}#hbb{background:var(--hot)!important}#hw{grid-column:1/3;display:flex;flex-wrap:wrap;gap:3px;font-size:13px}#hw span{background:#2b1b38cc;padding:1px 5px}#hw .we{background:#1f4a5ccc}#hw .fu{background:var(--sun);color:#2a1408}
+#htip{position:absolute;left:0;right:0;top:27%;margin:auto;width:fit-content;max-width:min(88vw,380px);background:var(--ink);color:#2b1b38;padding:9px 14px;font-size:18px;line-height:1.35;text-align:center;box-shadow:0 0 0 3px var(--edge);pointer-events:none}
+.skill{position:absolute;bottom:max(22px,env(safe-area-inset-bottom,0px));width:78px;height:78px;padding:0;font-size:19px;background:linear-gradient(to top,var(--c) var(--p,100%),#2b1b38 0);touch-action:none}#bdash{right:14px;--c:#2f7d9a}#bult{right:104px;--c:#a8452f}.skill.rdy{box-shadow:0 0 0 3px var(--ink)}#bult.rdy{animation:gl .6s steps(2) infinite}.teach{animation:gl .5s steps(2) infinite}
+#hpan{position:absolute;inset:0;background:#0c0711b8;display:grid;place-items:center;padding:12px;touch-action:auto}#hpan>div{background:var(--pan);box-shadow:0 0 0 3px var(--edge),0 0 0 6px var(--pan2);padding:14px;width:min(100%,430px);max-height:calc(100dvh - 30px);overflow-y:auto;display:grid;gap:9px;animation:pop .18s steps(3)}.fuse{background:#7a4a12;box-shadow:inset 0 -4px #0005,0 0 0 3px var(--sun)}
+.stars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.stars div{background:var(--edge);padding:6px 4px;color:#5b4468}.stars b{font-size:34px;font-weight:400;line-height:1.1;display:block}.stars .on b{color:var(--sun);animation:pop .3s steps(4)}.stars small{line-height:1.2;display:block}.dna b,.new b{font-weight:400;font-size:32px;line-height:1.1;color:var(--sun);display:block}.new b{color:#a8f4c0}.relic{display:flex;gap:12px;align-items:center;background:#4a2f12}.relic b{display:block;font-weight:400;font-size:20px;color:var(--sun)}
+.road button{flex:1;min-height:40px;padding:0;box-shadow:none}.road+.bossc{margin-top:8px}.bossc{display:flex;gap:12px;align-items:center;background:linear-gradient(#5a1c2c,#2a1022);padding:6px 12px;margin-bottom:10px}.bossc.beat{background:linear-gradient(#234a3a,#16281f)}.bossc>div{flex:1;line-height:1.35}.bossc h3{font-size:24px;line-height:1.15}.bossc canvas{flex:none;filter:none}.stage{margin-bottom:7px;min-height:58px}.stage>b{font-weight:400;font-size:22px;width:34px;text-align:center;color:var(--dim)}.stage.next{box-shadow:inset 0 -4px #0005,0 0 0 3px var(--sun)}.stage.next>b{color:var(--sun)}.stage.bs{background:#5a1c2c}.st3{color:var(--sun);letter-spacing:1px}.st3 i{font-style:normal;color:#0c0711}.okp{color:#8fd6a4}.nop{color:var(--hot)}
+.bigme{display:grid;place-items:center;background:linear-gradient(#2f7f94,#a8d8b4 80%,#5a9a50 0);margin-bottom:10px;box-shadow:0 0 0 2px var(--edge)}.part{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:10px;align-items:center;margin-bottom:8px;line-height:1.3;min-height:48px}.part.lock{color:var(--dim)}.part button{padding:0}.pips{display:flex;gap:2px;height:9px;margin:3px 0}.pips i{flex:1;background:var(--edge)}.pips .f{background:var(--sun)}.pips .x{background:#1f1229;height:3px;align-self:center}
+.relics{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}.relics button{display:grid;justify-items:center;align-content:start;padding:8px 4px;gap:3px;line-height:1.2;font-size:15px}.relics .on{box-shadow:inset 0 -4px #0005,0 0 0 3px var(--sun)}.relics .no{color:var(--dim);background:var(--edge)}
+</style>
+<div id="hunt" hidden><canvas id="hc" aria-label="獵場"></canvas><div id="htop"><span class="mt"><i id="hhp"></i><b id="hhpt"></b></span><button id="bpause" aria-label="暫停">II</button><span class="mt lvx"><i id="hxp"></i></span><div id="hline"><span><span id="hobj"></span></span><b>等級 <span id="hlv"></span>・基因 <span id="hdna"></span><span id="hmul"></span></b></div><div id="hboss" hidden><small id="hbn"></small><span class="mt"><i id="hbb"></i></span></div><div id="hw"></div></div><div id="htip" hidden></div><button id="bult" class="skill">絕招</button><button id="bdash" class="skill">衝刺</button><div id="hpan" hidden></div></div>
+<div id="modal" hidden></div>
+<div id="guide" hidden><div class="d"></div><div class="d"></div><div class="d"></div><div class="d"></div><div id="ring"></div><canvas id="hand" width="13" height="15"></canvas><div id="say"><span id="st"></span><span id="sw"></span><button id="ok" class="hot">懂了</button><button id="skip">不用教，我自己玩</button></div></div>
+<script src="sim.js"></script>
+<script src="hunt.js"></script>
+<script src="story.js"></script>
+<script src="art.js"></script>
+<script src="ground.js"></script>
+<script src="huntui.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桐溓的小遊戲</title>
+<meta name="description" content="桐溓做過的小遊戲和小工具，點一個框框就能開始玩。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23ffcf3f'/><path d='M5 4l7 4-7 4z' fill='%23222'/></svg>">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffcf3f,#1c1a16);--ink:light-dark(#221d10,#fff3cf);--card:light-dark(#fff,#2b2822);--sub:light-dark(#5d553f,#c3b996)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:28px 16px 56px}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.1;margin:0 0 24px;font-weight:900}
+h2{font-size:22px;margin:36px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,46%),1fr));gap:12px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}}
+.grid a{display:flex;flex-direction:column;background:var(--card);color:inherit;text-decoration:none;border-radius:14px;overflow:hidden;transition:transform .15s}
+.grid a:hover{transform:translateY(-4px)}.grid a:active{transform:scale(.97)}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;display:block;background:#222}
+.t{padding:10px 12px 14px}
+b{display:block;font-size:17px;line-height:1.3}
+span{display:block;font-size:13px;color:var(--sub);margin-top:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>桐溓的小遊戲</h1>
+<div class="grid" id="games"></div>
+<h2>小工具</h2>
+<div class="grid" id="tools"></div>
+</main>
+<script>
+// 新增作品：建一個資料夾放 index.html，縮圖放 thumbs/資料夾名.jpg，再在這裡加一行
+const games = [
+  ['sky-city', '空島小城市', '從一間小房子一路飛到月球'],
+  ['night-market', '夜市長大中', '一攤雞排長成整條夜市'],
+  ['dust', '一粒灰塵', '從灰塵開始，越長越大'],
+  ['dig', '挖到底', '從後院一路往下挖'],
+  ['reaction-dungeon', '萬物反應地牢', '油會燒、水導電，常把自己炸死'],
+  ['evolving-planet', '會演化的星球', '從單細胞養到文明'],
+  ['shanhai', '山海靈域', '斬妖除魔的修仙冒險'],
+  ['railway', '鐵路計畫', '連城市、買列車、賺錢擴張'],
+  ['neon-runner', 'Neon Runner', '霓虹風平台跳躍'],
+  ['rhythm-practice', '音遊練習', '自訂鍵數和譜面'],
+  ['earth-online-reincarnation', '輪迴模擬器', 'AI 寫劇情的人生模擬，要自備 Gemini 金鑰'],
+  ['cellular-automata-tactics-simulator', '細胞自動機戰術', '紅藍細胞對戰沙盒'],
+];
+const tools = [
+  ['rubik', '魔方步驟週期', '算一串步驟要重複幾次才還原'],
+  ['epicycles', '傅立葉本輪', '把圖片輪廓變成旋轉向量'],
+  ['matrix', '矩陣乘法', '一步一步看怎麼乘'],
+  ['n67', '67 搜尋器', '找 n^6767 裡的 67 個「67」'],
+  ['ensis-save-editor', 'Ensis 存檔編輯器', '在瀏覽器裡改 Ensis IDLE 存檔'],
+];
+const card = ([dir, name, info]) => `<a href="/${dir}/"><img src="thumbs/${dir}.jpg" alt="" loading="lazy" width="390" height="390"><div class="t"><b>${name}</b><span>${info}</span></div></a>`;
+document.getElementById('games').innerHTML = games.map(card).join('');
+document.getElementById('tools').innerHTML = tools.map(card).join('');
+</script>
+</body>
+</html>

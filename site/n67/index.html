@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>n^6767 含 67 個「67」搜尋器</title>
+<style>
+:root{color-scheme:light dark;--mono:ui-monospace,Menlo,Consolas,monospace;--t1:light-dark(#1a1a18,#f2f1ec);--t2:light-dark(#5c5b55,#b3b1a8);--bg2:light-dark(#f5f4ee,#262624);--bd:light-dark(#d9d7cd,#45443f)}
+*{box-sizing:border-box}
+body{margin:0;padding:0 16px;font-family:var(--mono);background:light-dark(#fff,#1a1a18);color:var(--t1)}
+#app{padding:1.5rem 0;max-width:820px;margin:auto}
+h1{font-size:16px;font-weight:500;margin:0 0 1rem}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:1rem}
+.controls label{font-size:13px;color:var(--t2)}
+input{width:80px;font:16px var(--mono);padding:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg2);color:var(--t1)}
+button{font:14px var(--mono);padding:8px 14px;border:1px solid var(--bd);border-radius:6px;background:var(--bg2);color:var(--t1)}
+button:disabled{opacity:.4}
+.stats{display:flex;gap:.4rem 1.5rem;margin-bottom:.75rem;font-size:12px;color:var(--t2);flex-wrap:wrap}
+.stats span{color:var(--t1);font-weight:500}
+#log{background:var(--bg2);border:1px solid var(--bd);border-radius:8px;padding:.75rem 1rem;min-height:200px;max-height:60vh;overflow-y:auto;font-size:12px;line-height:1.9;white-space:pre-wrap}
+.li{color:var(--t2)}.lnear{color:#BA7517}.lover{color:light-dark(#185FA5,#7db8ee)}.lf{color:#D85A30;font-weight:700}.le{color:#E24B4A}.lo{color:#1D9E75}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>n^6767 含 67 個「67」搜尋器</h1>
+  <div class="controls">
+    <label for="startN">n =</label><input type="number" id="startN" value="2" min="2">
+    <label for="endN">到</label><input type="number" id="endN" value="5000" min="2">
+    <label for="target">目標</label><input type="number" id="target" value="67" min="1" style="width:60px">
+    <label for="wcount">Workers</label><input type="number" id="wcount" value="4" min="1" max="16" style="width:56px">
+    <button id="btnStart" onclick="startSearch()">▶ 開始</button>
+    <button id="btnStop" onclick="stopSearch()" disabled>■ 停止</button>
+  </div>
+  <div class="stats">
+    <div>已算：<span id="doneN">0</span></div>
+    <div>最靠近：<span id="closestInfo">—</span></div>
+    <div>最小達標：<span id="foundInfo" style="color:#D85A30">—</span></div>
+    <div>耗時：<span id="elapsed">0s</span></div>
+  </div>
+  <div id="log"><span class="li">等待開始...</span></div>
+</div>
+
+<script>
+let workers=[], running=false, startTime=0, ti=null;
+let doneCount=0, doneWorkers=0;
+let closestCnt=null, closestN=-1;
+let foundMin=Infinity, foundMinCnt=0;
+let globalTarget=67, globalWcount=0;
+let resultMap={}, nextPrint=2;
+const $=id=>document.getElementById(id);
+
+function addLine(txt, cls){
+  const el=$('log'), d=document.createElement('div');
+  d.className=cls||'li';
+  d.textContent=txt;
+  el.appendChild(d);
+  el.scrollTop=el.scrollHeight;
+}
+
+function updateClosest(cnt, n){
+  if(closestCnt===null || Math.abs(cnt-globalTarget)<Math.abs(closestCnt-globalTarget)){
+    closestCnt=cnt; closestN=n;
+    const diff=cnt-globalTarget;
+    $('closestInfo').textContent=`${cnt}次 n=${n}（${diff>0?'+'+diff:diff}）`;
+  }
+}
+
+function flushLog(){
+  const el=$('log');
+  while(resultMap[nextPrint]!==undefined){
+    const r=resultMap[nextPrint];
+    delete resultMap[nextPrint];
+    nextPrint++;
+    if(r.skip) continue; // 末位0直接跳過不顯示
+    const t=globalTarget, diff=r.cnt-t;
+    let cls='li';
+    if(r.cnt>=t) cls = r.cnt===t ? 'lf' : 'lover';
+    else if(t-r.cnt<=5) cls='lnear';
+    const d=document.createElement('div');
+    d.className=cls;
+    d.textContent=`n=${String(r.n).padStart(5)}  ${String(r.digs).padStart(6)}位  ×${r.cnt} (${diff>=0?'+':''}${diff})`;
+    el.appendChild(d);
+  }
+  el.scrollTop=el.scrollHeight;
+}
+
+function stopSearch(){
+  running=false;
+  workers.forEach(w=>{try{w.terminate();}catch(e){}});
+  workers=[];
+  clearInterval(ti);
+  $('btnStart').disabled=false;
+  $('btnStop').disabled=true;
+  flushLog();
+}
+
+function startSearch(){
+  if(running) return;
+  const startN=parseInt($('startN').value), endN=parseInt($('endN').value);
+  globalTarget=parseInt($('target').value)||67;
+  const wcount=Math.min(Math.max(parseInt($('wcount').value)||4,1),16);
+  if(isNaN(startN)||isNaN(endN)||startN>endN||startN<2){ addLine('範圍錯誤','le'); return; }
+
+  $('log').innerHTML='';
+  $('doneN').textContent='0'; $('elapsed').textContent='0s';
+  $('closestInfo').textContent='—'; $('foundInfo').textContent='—';
+  $('btnStart').disabled=true; $('btnStop').disabled=false;
+
+  running=true; startTime=Date.now();
+  doneCount=0; doneWorkers=0;
+  closestCnt=null; closestN=-1;
+  foundMin=Infinity; foundMinCnt=0;
+  globalWcount=wcount;
+  resultMap={}; nextPrint=startN;
+
+  clearInterval(ti);
+  ti=setInterval(()=>{
+    if(!running) return;
+    $('elapsed').textContent=((Date.now()-startTime)/1000).toFixed(1)+'s';
+    $('doneN').textContent=doneCount;
+    flushLog();
+  }, 250);
+
+  const code=`
+self.onmessage=function(e){
+  const {startN,endN,stride,offset}=e.data;
+  for(let n=startN+offset;n<=endN;n+=stride){
+    if(n%10===0){ self.postMessage({type:'skip',n}); continue; }
+    const s=(BigInt(n)**6767n).toString();
+    let cnt=0,i=0;
+    while((i=s.indexOf('67',i))!==-1){cnt++;i++;}
+    self.postMessage({type:'p',n,cnt,digs:s.length});
+  }
+  self.postMessage({type:'done'});
+};`;
+  const blob=new Blob([code],{type:'application/javascript'});
+  workers=[];
+
+  for(let wi=0;wi<wcount;wi++){
+    const w=new Worker(URL.createObjectURL(blob));
+    workers.push(w);
+    w.onmessage=function(e){
+      if(!running) return;
+      const d=e.data;
+      if(d.type==='skip'){
+        resultMap[d.n]={n:d.n,skip:true};
+        doneCount++;
+      } else if(d.type==='p'){
+        doneCount++;
+        updateClosest(d.cnt, d.n);
+        if(d.cnt>=globalTarget && d.n<foundMin){
+          foundMin=d.n; foundMinCnt=d.cnt;
+          $('foundInfo').textContent=`n=${d.n}，×${d.cnt}`;
+        }
+        resultMap[d.n]={n:d.n,cnt:d.cnt,digs:d.digs};
+      } else if(d.type==='done'){
+        doneWorkers++;
+        if(doneWorkers>=globalWcount){
+          running=false;
+          clearInterval(ti);
+          flushLog();
+          $('doneN').textContent=doneCount;
+          $('elapsed').textContent=((Date.now()-startTime)/1000).toFixed(1)+'s';
+          $('btnStart').disabled=false;
+          $('btnStop').disabled=true;
+          if(foundMin<Infinity) addLine(`✅ 最小達標 n=${foundMin}，「67」出現 ${foundMinCnt} 次`,'lf');
+          else addLine(`完成。未找到。最靠近：${closestCnt}次 n=${closestN}（差${closestCnt-globalTarget}）`,'lo');
+        }
+      }
+    };
+    w.onerror=function(err){addLine('Worker錯誤：'+err.message,'le');};
+    w.postMessage({startN,endN,stride:wcount,offset:wi});
+  }
+}
+</script>
+</body>
+</html>

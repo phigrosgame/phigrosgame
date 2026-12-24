@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>輪迴模擬器 — 超凡之路</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="hub" class="screen active">
+  <div class="hub-header">
+    <div>
+      <div class="hub-title">輪迴<span>模擬器</span></div>
+      <div class="hub-sub">每段人生都留下印記 · 命運隱於暗處 · 抽取詞條 · 走出自己的路</div>
+    </div>
+    <div class="hub-wallet">
+      <button class="back-btn" onclick="showCodeModal()" title="兌換碼" style="padding:7px 11px">&lt;/&gt;</button>
+      <button class="back-btn" onclick="showKeyModal()" title="設定 API Key" style="padding:7px 11px">⚙️</button>
+      <div class="coin-chip a"><span class="ic">🔹</span><span id="w-a">0</span> 魂魄</div>
+      <div class="coin-chip b"><span class="ic">🔸</span><span id="w-b">0</span> 道果</div>
+    </div>
+  </div>
+  <div id="continue-banner" class="continue-banner" style="display:none" onclick="resumeLife()">
+    <div><div class="cb-info">📌 上一世尚未結束</div><div class="cb-sub" id="cb-detail">—</div></div>
+    <div class="cb-go">繼續遊玩 →</div>
+  </div>
+  <div style="padding:0 1.5rem .5rem"><div class="section-label">選擇你的世界</div></div>
+  <div class="realm-grid" id="realm-grid"></div>
+  <div class="hub-actions">
+    <button class="hub-btn" onclick="showGacha()"><span class="ic">🎴</span> 魂魄抽取所</button>
+    <button class="hub-btn" onclick="showInventory()"><span class="ic">🎒</span> 詞條背包</button>
+    <button class="hub-btn" onclick="showBShop()"><span class="ic">🔸</span> 道果商店</button>
+  </div>
+  <div class="records-section">
+    <div class="section-label">輪迴紀錄</div>
+    <div id="life-records">尚未開始任何人生。</div>
+  </div>
+</div>
+
+<div id="game" class="screen">
+  <div class="game-header">
+    <button class="back-btn" onclick="confirmBack()">← 暫離</button>
+    <div class="game-realm-badge" id="realm-badge">凡人</div>
+    <div class="game-title-bar"><div class="game-char-name" id="g-name">—</div><div class="game-life-info" id="g-info">—</div><div class="game-shown" id="g-shown"></div></div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab active" onclick="switchTab('story')" id="tab-story">人生</div>
+    <div class="tab" onclick="switchTab('history')" id="tab-history">日誌</div>
+    <div class="tab" onclick="switchTab('traits')" id="tab-traits">詞條</div>
+  </div>
+  <div class="game-content">
+    <div id="tab-story-content">
+      <div id="flow-container" class="year-flow"></div>
+      <div id="scene-container"></div>
+      <div id="choices-container"></div>
+    </div>
+    <div id="tab-history-content" style="display:none"><div id="history-list"></div></div>
+    <div id="tab-traits-content" style="display:none">
+      <div class="section-label" style="margin-bottom:8px">本世攜帶詞條</div>
+      <div class="active-traits" id="current-traits"></div>
+    </div>
+  </div>
+</div>
+
+<div class="end-overlay" id="end-overlay" style="display:none">
+  <div class="end-card">
+    <div class="end-emoji" id="end-emoji">🕊️</div>
+    <div class="end-title" id="end-title">人生落幕</div>
+    <div class="end-story" id="end-story"></div>
+    <div class="end-rewards" id="end-rewards"></div>
+    <div class="end-btns" id="end-btns"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="key-modal">
+  <div class="modal">
+    <h3>🔑 設定 Gemini API Key</h3>
+    <p>可貼「多把」金鑰（每行一把，或用空格/逗號分隔）。遊戲會輪流使用，某把撞到額度限流（429）時自動換下一把，疊加免費額度。Key 只存在你的瀏覽器，不會上傳。</p>
+    <textarea id="key-input" placeholder="每行貼一把 Gemini API Key（AIza... 開頭）&#10;支援多把，自動輪替" autocomplete="off" spellcheck="false" style="width:100%;min-height:96px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px 12px;color:var(--text);font-size:12px;font-family:monospace;outline:none;resize:vertical;margin-bottom:8px"></textarea>
+    <div style="text-align:right;margin-bottom:8px"><button class="key-confirm-btn" onclick="confirmKey()">儲存</button></div>
+    <div class="key-hint" id="key-count" style="margin-bottom:6px;color:var(--teal)"></div>
+    <div class="key-hint">還沒有 Key？前往 <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> 免費取得（可多開幾個 Google 帳號各拿一把）。</div>
+    <div class="modal-close" onclick="closeModal('key-modal')">關閉</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="gacha-modal">
+  <div class="modal">
+    <h3>🎴 詞條抽取所</h3>
+    <p>用 🔹魂魄 抽取命運詞條。重複的同名詞條可在背包合成升級。</p>
+    <div class="gacha-actions">
+      <button class="gacha-btn" id="pull1" onclick="doPull(1)">單抽<small>🔹 100 魂魄</small></button>
+      <button class="gacha-btn" id="pull10" onclick="doPull(10)">十連<small>🔹 900 魂魄 · 保底1張SR+</small></button>
+    </div>
+    <div class="rates" id="gacha-rates"></div>
+    <div id="gacha-result" class="gacha-result"></div>
+    <div class="modal-close" onclick="closeModal('gacha-modal');renderHub()">關閉</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="inv-modal">
+  <div class="modal">
+    <h3>🎒 詞條背包</h3>
+    <p>裝備詞條帶入下一世（攜帶上限 <b id="inv-cap">3</b> 格）。集滿 5 張同詞條可合成升級。也能把詞條轉化為永久基礎天賦。</p>
+    <div class="equip-line">已裝備 <b id="inv-equipped-n">0</b> / <span id="inv-cap2">3</span></div>
+    <div class="inv-grid" id="inv-grid"></div>
+    <div class="modal-close" onclick="closeModal('inv-modal');renderHub()">關閉</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="bshop-modal">
+  <div class="modal">
+    <h3>🔸 道果商店</h3>
+    <p>道果稀有，僅在精彩人生後獲得。用於擴充攜帶格、高階抽卡與解鎖世界。</p>
+    <div class="inv-grid" id="bshop-grid"></div>
+    <div class="modal-close" onclick="closeModal('bshop-modal');renderHub()">關閉</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="start-modal">
+  <div class="modal" style="max-width:400px">
+    <h3>🧬 投生設定</h3>
+    <p>即將投生至 <b id="start-realm-name" style="color:var(--accent2)">—</b></p>
+    <div id="mix-config" style="display:none">
+      <div class="section-label">混入世界（手動勾選已解鎖世界）</div>
+      <div id="mix-realm-list"></div>
+      <div class="mix-realm-opt" id="mix-random" onclick="toggleMixRandom()"><div class="chk"></div><div>🎲 加入隨機世界詞條（增加變數）</div></div>
+      <div style="height:10px"></div>
+    </div>
+    <div class="section-label">選擇性別</div>
+    <div class="gender-btns">
+      <button class="end-btn" style="flex:1;font-size:15px;padding:14px" onclick="pickGender('male')">♂ 男</button>
+      <button class="end-btn" style="flex:1;font-size:15px;padding:14px" onclick="pickGender('female')">♀ 女</button>
+    </div>
+    <div class="modal-close" onclick="pickGender('random')">🎲 隨機性別</div>
+    <div class="modal-close" onclick="closeModal('start-modal')">取消</div>
+  </div>
+</div>
+
+<!-- 兌換碼 / 控制台 -->
+<div class="modal-overlay" id="code-modal">
+  <div class="modal">
+    <h3>&lt;/&gt; 兌換碼</h3>
+    <p>輸入兌換碼以執行特殊指令。範例：<code>grant(10000,50)</code>、<code>setTrait('chosen_one',5)</code>、<code>save.aCoin+=1000</code>、<code>setTalent('運氣',30)</code>。
+    僅限開發者/玩家自行使用，<b>無後端校驗</b>。</p>
+    <textarea id="code-input" placeholder="XXX-XXX-XXX" spellcheck="false"
+      style="width:100%;min-height:120px;background:var(--bg3);color:var(--text);
+        border:1px solid var(--border2);border-radius:var(--r);padding:10px 12px;
+        font-family:monospace;font-size:12.5px;outline:none;resize:vertical;margin-bottom:8px"></textarea>
+    <div id="code-output" style="font-family:monospace;font-size:12px;background:#0006;color:var(--teal);
+      border-radius:var(--r);padding:8px 10px;min-height:32px;max-height:160px;overflow:auto;
+      white-space:pre-wrap;margin-bottom:8px;display:none"></div>
+    <div class="row" style="display:flex;gap:8px">
+      <button class="end-btn" style="flex:1" onclick="runCode()">▶ 執行</button>
+      <button class="end-btn" style="flex:0 0 auto" onclick="document.getElementById('code-input').value='';document.getElementById('code-output').style.display='none';">清空</button>
+    </div>
+    <div class="modal-close" onclick="closeModal('code-modal')">關閉</div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

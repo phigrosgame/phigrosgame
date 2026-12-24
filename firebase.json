@@ -1,0 +1,1 @@
+{"hosting":{"site":"phigrosgame","public":"site","ignore":["firebase.json","**/.*","**/node_modules/**","README.md","rubik/app.jsx"],"headers":[{"source":"**","headers":[{"key":"Cache-Control","value":"public, max-age=300"}]}]}}

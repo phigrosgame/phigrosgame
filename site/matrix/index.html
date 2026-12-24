@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>矩陣乘法視覺化</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d1117; color: #e6edf3; font-family: 'Courier New', monospace; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+  h1 { font-size: 1.4rem; font-weight: 400; letter-spacing: 0.12em; color: #7ee787; margin-bottom: 6px; }
+  .subtitle { font-size: 0.78rem; color: #8b949e; margin-bottom: 28px; letter-spacing: 0.05em; }
+
+  .controls { display: flex; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; justify-content: center; }
+  .ctrl-group { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #8b949e; }
+  .ctrl-group label { color: #c9d1d9; }
+  .ctrl-group input[type=number] { width: 48px; background: #161b22; border: 1px solid #30363d; color: #e6edf3;
+    padding: 4px 8px; border-radius: 4px; font-family: inherit; font-size: 0.85rem; text-align: center; }
+  .ctrl-group input[type=number]:focus { outline: none; border-color: #7ee787; }
+
+  .arena { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; justify-content: center; margin-bottom: 24px; }
+  .mat-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .mat-label { font-size: 0.78rem; color: #8b949e; letter-spacing: 0.08em; }
+  .mat-bracket { display: flex; align-items: stretch; gap: 2px; }
+  .bracket-bar { width: 4px; background: transparent; border-top: 2px solid #484f58; border-bottom: 2px solid #484f58; flex-shrink: 0; }
+  .bracket-bar.left { border-left: 2px solid #484f58; border-radius: 3px 0 0 3px; }
+  .bracket-bar.right { border-right: 2px solid #484f58; border-radius: 0 3px 3px 0; }
+  .mat-grid { display: grid; gap: 4px; padding: 6px 2px; }
+  .cell { width: 44px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 4px;
+    font-size: 0.88rem; transition: background 0.18s, color 0.18s, transform 0.12s; cursor: default;
+    border: 1px solid transparent; user-select: none; }
+  .cell.editable { cursor: text; border: 1px solid #21262d; background: #161b22; user-select: text; }
+  .cell.editable:hover { border-color: #484f58; background: #1c2128; }
+  .cell.editable:focus { outline: none; border-color: #7ee787; background: #0d2318; color: #7ee787; }
+
+  .cell.hl-row { background: #1a2d1a; border-color: #3fb950; color: #7ee787; }
+  .cell.hl-col { background: #1a1f2d; border-color: #388bfd; color: #79c0ff; }
+  .cell.hl-result { background: #2d1f1a; border-color: #f78166; color: #ffa198; transform: scale(1.08); z-index: 1; }
+  .cell.hl-dim { opacity: 0.28; }
+  .cell.hl-active-result { background: #3d2210; border-color: #f0883e; color: #f0883e; transform: scale(1.12); }
+  .op-sign { font-size: 1.8rem; color: #484f58; align-self: center; padding: 0 4px; margin-top: 28px; }
+
+  .formula-strip { background: #161b22; border: 1px solid #21262d; border-radius: 8px; padding: 14px 20px;
+    max-width: 600px; width: 100%; margin-bottom: 20px; }
+  .formula-title { font-size: 0.72rem; color: #8b949e; letter-spacing: 0.1em; margin-bottom: 8px; }
+  .formula-eq { font-size: 1.05rem; color: #e6edf3; line-height: 1.7; min-height: 2.4em; }
+  .f-row { color: #7ee787; } .f-col { color: #79c0ff; } .f-res { color: #f0883e; } .f-num { color: #e6edf3; } .f-op { color: #8b949e; }
+
+  .playbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; margin-bottom: 16px; }
+  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; padding: 7px 18px; border-radius: 6px;
+    font-family: inherit; font-size: 0.82rem; cursor: pointer; letter-spacing: 0.04em; transition: background 0.12s, border-color 0.12s; }
+  button:hover { background: #2d333b; border-color: #484f58; }
+  button.primary { background: #0d2318; border-color: #3fb950; color: #7ee787; }
+  button.primary:hover { background: #132d1c; }
+  button:disabled { opacity: 0.38; cursor: default; }
+  .speed-wrap { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: #8b949e; }
+  .speed-wrap input[type=range] { width: 80px; accent-color: #7ee787; }
+  .step-info { font-size: 0.78rem; color: #8b949e; margin-bottom: 16px; letter-spacing: 0.04em; }
+  .step-info span { color: #c9d1d9; }
+  .secondary-controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+</style>
+</head>
+<body>
+
+<h1>矩陣乘法</h1>
+<p class="subtitle">A × B = C　— 逐步視覺化</p>
+
+<div class="controls">
+  <div class="ctrl-group"><label>A 的列數</label><input type="number" id="rowA" value="2" min="1" max="5"></div>
+  <div class="ctrl-group"><label>共同維度</label><input type="number" id="colA" value="3" min="1" max="5"><span style="color:#484f58">(= B 的列數)</span></div>
+  <div class="ctrl-group"><label>B 的行數</label><input type="number" id="colB" value="2" min="1" max="5"></div>
+</div>
+
+<div class="secondary-controls">
+  <button onclick="randomFill()">🎲 隨機填入</button>
+  <button onclick="resetAnim()">↺ 重設動畫</button>
+</div>
+
+<div class="arena" id="arena"></div>
+
+<div class="formula-strip">
+  <div class="formula-title">當前計算</div>
+  <div class="formula-eq" id="formulaEq">按「下一步」開始</div>
+</div>
+
+<div class="step-info" id="stepInfo"></div>
+
+<div class="playbar">
+  <button id="btnPrev" onclick="stepBy(-1)" disabled>← 上一步</button>
+  <button id="btnPlay" class="primary" onclick="togglePlay()">▶ 播放</button>
+  <button id="btnNext" onclick="stepBy(1)">下一步 →</button>
+  <div class="speed-wrap"><span>速度</span><input type="range" id="speedSlider" min="200" max="1800" value="900" step="100"></div>
+</div>
+
+<script>
+let mA = [], mB = [], mC = [];
+let rA, k, cB; // dims
+let totalSteps, currentStep;
+let playing = false, playTimer = null;
+
+function getDims() {
+  rA = Math.max(1, Math.min(5, parseInt(document.getElementById('rowA').value) || 2));
+  k  = Math.max(1, Math.min(5, parseInt(document.getElementById('colA').value) || 3));
+  cB = Math.max(1, Math.min(5, parseInt(document.getElementById('colB').value) || 2));
+}
+const rnd = (r, c) => Array.from({length: r}, () => Array(c).fill(0).map(() => Math.floor(Math.random()*9)+1));
+
+function initMatrices() {
+  getDims();
+  if (mA.length !== rA || (mA[0] && mA[0].length !== k)) mA = rnd(rA, k);
+  if (mB.length !== k || (mB[0] && mB[0].length !== cB)) mB = rnd(k, cB);
+  computeC();
+}
+
+function computeC() {
+  mC = Array.from({length: rA}, (_, i) =>
+    Array.from({length: cB}, (_, j) => mA[i].reduce((s, _, kk) => s + mA[i][kk] * mB[kk][j], 0)));
+}
+
+function randomFill() {
+  getDims();
+  mA = rnd(rA, k); mB = rnd(k, cB);
+  computeC();
+  resetAnim();
+  renderArena();
+}
+
+function renderArena() {
+  getDims();
+  computeC();
+  const arena = document.getElementById('arena');
+  arena.innerHTML = '';
+  arena.appendChild(makeMatrixDOM('A', mA, rA, k, true));
+  const x = document.createElement('div');
+  x.className = 'op-sign'; x.textContent = '×';
+  arena.appendChild(x);
+  arena.appendChild(makeMatrixDOM('B', mB, k, cB, true));
+  const eq = document.createElement('div');
+  eq.className = 'op-sign'; eq.textContent = '=';
+  arena.appendChild(eq);
+  arena.appendChild(makeMatrixDOM('C', mC, rA, cB, false));
+  renderStep(currentStep);
+}
+
+function makeMatrixDOM(name, mat, rows, cols, editable) {
+  const wrap = document.createElement('div');
+  wrap.className = 'mat-wrap';
+  const lbl = document.createElement('div');
+  lbl.className = 'mat-label';
+  lbl.textContent = name === 'C' ? `C (結果) ${rows}×${cols}` : `矩陣 ${name}  ${rows}×${cols}`;
+  wrap.appendChild(lbl);
+  const bracket = document.createElement('div');
+  bracket.className = 'mat-bracket';
+  const lb = document.createElement('div');
+  lb.className = 'bracket-bar left';
+  bracket.appendChild(lb);
+  const grid = document.createElement('div');
+  grid.className = 'mat-grid';
+  grid.style.gridTemplateColumns = `repeat(${cols}, 44px)`;
+  grid.id = `grid-${name}`;
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (editable ? ' editable' : '');
+      cell.id = `${name}-${i}-${j}`;
+      cell.textContent = mat[i][j];
+      if (editable) {
+        cell.contentEditable = 'true';
+        cell.inputMode = 'numeric';
+        cell.addEventListener('input', () => onCellEdit(name, i, j, cell));
+        cell.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cell.blur(); } });
+      }
+      grid.appendChild(cell);
+    }
+  }
+  bracket.appendChild(grid);
+  const rb = document.createElement('div');
+  rb.className = 'bracket-bar right';
+  bracket.appendChild(rb);
+  wrap.appendChild(bracket);
+  return wrap;
+}
+
+function onCellEdit(name, i, j, cell) {
+  const v = parseInt(cell.textContent.replace(/[^0-9\-]/g, '')) || 0;
+  if (name === 'A') mA[i][j] = v; else mB[i][j] = v;
+  computeC();
+  for (let r = 0; r < rA; r++)
+    for (let c = 0; c < cB; c++) {
+      const el = document.getElementById(`C-${r}-${c}`);
+      if (el) el.textContent = mC[r][c];
+    }
+  resetAnim();
+  renderStep(currentStep);
+}
+
+function buildSteps() {
+  const steps = [];
+  for (let i = 0; i < rA; i++)
+    for (let j = 0; j < cB; j++)
+      for (let kk = 0; kk < k; kk++) steps.push({i, j, kk});
+  return steps;
+}
+let steps = [];
+
+function resetAnim() {
+  currentStep = -1;
+  steps = buildSteps();
+  totalSteps = steps.length;
+  stopPlay();
+  updateStepInfo();
+  clearHighlights();
+  document.getElementById('formulaEq').innerHTML = '按「下一步」開始';
+  document.getElementById('btnPrev').disabled = true;
+  document.getElementById('btnNext').disabled = totalSteps === 0;
+}
+
+function clearHighlights() {
+  document.querySelectorAll('.cell').forEach(el => el.classList.remove('hl-row','hl-col','hl-result','hl-dim','hl-active-result'));
+}
+
+function renderStep(idx) {
+  clearHighlights();
+  if (idx < 0 || idx >= totalSteps) return;
+  const {i, j, kk} = steps[idx];
+  document.querySelectorAll('.cell').forEach(el => el.classList.add('hl-dim'));
+  for (let c = 0; c < k; c++) {
+    const el = document.getElementById(`A-${i}-${c}`);
+    if (el) { el.classList.remove('hl-dim'); el.classList.add(c === kk ? 'hl-result' : 'hl-row'); }
+  }
+  for (let r = 0; r < k; r++) {
+    const el = document.getElementById(`B-${r}-${j}`);
+    if (el) { el.classList.remove('hl-dim'); el.classList.add(r === kk ? 'hl-result' : 'hl-col'); }
+  }
+  const rEl = document.getElementById(`C-${i}-${j}`);
+  if (rEl) { rEl.classList.remove('hl-dim'); rEl.classList.add('hl-active-result'); }
+  buildFormula(i, j, kk);
+  updateStepInfo();
+  document.getElementById('btnPrev').disabled = idx <= 0;
+  document.getElementById('btnNext').disabled = idx >= totalSteps - 1;
+}
+
+function buildFormula(i, j, kk) {
+  let partial = 0;
+  for (let t = 0; t <= kk; t++) partial += mA[i][t] * mB[t][j];
+  let sumStr = '';
+  for (let t = 0; t <= kk; t++) {
+    if (t > 0) sumStr += `<span class="f-op"> + </span>`;
+    sumStr += `<span class="f-row">${mA[i][t]}</span><span class="f-op">×</span><span class="f-col">${mB[t][j]}</span>`;
+  }
+  if (kk < k-1) sumStr += `<span class="f-op"> + …</span>`;
+  let html = `<span class="f-res">C[${i+1}][${j+1}]</span><span class="f-op"> = </span>${sumStr}`;
+  if (kk === k-1) html += `<span class="f-op"> = </span><span class="f-res">${mC[i][j]}</span>`;
+  else html += `<span class="f-op">&nbsp;&nbsp;(累計 ${partial})</span>`;
+  document.getElementById('formulaEq').innerHTML = html;
+}
+
+function stepBy(delta) {
+  currentStep = Math.max(-1, Math.min(totalSteps - 1, currentStep + delta));
+  renderStep(currentStep);
+}
+
+function updateStepInfo() {
+  const el = document.getElementById('stepInfo');
+  if (totalSteps === 0) { el.textContent = ''; return; }
+  if (currentStep < 0) { el.textContent = `共 ${totalSteps} 步`; return; }
+  const {i, j, kk} = steps[currentStep];
+  el.innerHTML = `步驟 <span>${currentStep + 1} / ${totalSteps}</span>　計算 <span>C[${i+1}][${j+1}]</span> 的第 <span>${kk+1}</span> 項`;
+}
+
+function togglePlay() { if (playing) stopPlay(); else startPlay(); }
+function startPlay() { playing = true; document.getElementById('btnPlay').textContent = '⏸ 暫停'; tick(); }
+function stopPlay() { playing = false; clearTimeout(playTimer); document.getElementById('btnPlay').textContent = '▶ 播放'; }
+function tick() {
+  if (!playing) return;
+  if (currentStep >= totalSteps - 1) { stopPlay(); return; }
+  stepBy(1);
+  playTimer = setTimeout(tick, 2000 - parseInt(document.getElementById('speedSlider').value));
+}
+
+['rowA','colA','colB'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    initMatrices();
+    resetAnim();
+    renderArena();
+  });
+});
+
+initMatrices();
+currentStep = -1;
+steps = buildSteps();
+totalSteps = steps.length;
+renderArena();
+updateStepInfo();
+</script>
+</body>
+</html>
