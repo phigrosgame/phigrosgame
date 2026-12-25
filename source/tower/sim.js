@@ -387,13 +387,13 @@ function fire(i,m,n){const f=S.f,ms=alive(),p=(1+.5*(m.s-1))*(1+.25*(S.slv[i]||0
  case'golem':for(const q of ms){dmg(f,q,D*.6,20);stun(q,.4);}ev('quake',{f});break;
  case'eye':for(const q of ms)dmg(f,q,D*.7,20);break;
  case'dragon':for(const q of ms)if(q===t||Math.abs(q.x-t.x)<46)dmg(f,q,D*(q===t?1.1:.7)*C.fire,20);break;}}
-// 點塔：還沒滿就多一個見習勇者，滿了就叫場上的人馬上多砍一下
+// 點塔：還沒滿就多一個見習勇者，滿了就什麼都不做
 function tapBody(f,x){const u=mkU({c:-1,f,x,hp:C.tH,mx:C.tH,cd:.05,t:1,ln:.5+rnd()*.5,hx:rnd(),an:rnd()*9,pop:1,sd:rnd()<.4});U.push(u);return u;}
 // f、x、z＝手指點的樓層、位置、離地高度。人就從那裡跳出來，馬上砍一刀
 function tapAt(f,x,z,ty){
- S.taps++;C.tc=(C.tc||0)+1;trig('bell');f=Math.max(1,Math.min(S.f,f));if(x==null)x=20+rnd()*(RW-50);x=Math.max(4,Math.min(RW-6,x));z=Math.max(0,Math.min(FHZ,z==null?10+rnd()*16:z));
- let n=0,o=null;for(const u of U)if(u.c===-1&&u.st!==3){n++;if(!o||(u.tt||0)<(o.tt||0))o=u;}
- let u,nw=0;if(n<C.tN||!o){u=tapBody(f,x);C.nT++;nw=1;}else{u=o;ev('poof',{f:u.f,x:u.x});u.f=f;u.x=x;}
+ S.taps++;{let n=0;for(const u of U)if(u.c===-1&&u.st!==3)n++;if(n>=C.tN)return;} // 人滿了：點了沒反應，不生新的也不動舊的
+ C.tc=(C.tc||0)+1;trig('bell');f=Math.max(1,Math.min(S.f,f));if(x==null)x=20+rnd()*(RW-50);x=Math.max(4,Math.min(RW-6,x));z=Math.max(0,Math.min(FHZ,z==null?10+rnd()*16:z));
+ const u=tapBody(f,x),nw=1;C.nT++;
  u.tt=S.taps;u.fr=1;u.st=1;u.t=0;u.fall=0;u.kv=0;u.z=Math.max(.1,z);u.vz=70;u.pop=1;u.hd=.26;u.tm=null;
  let m=null,bd=1e9;if(f>base()&&!(f===S.f&&(S.door||floor(f).wait)))for(const q of floor(f).ms)if(!q.dead){const d=Math.abs(q.x-x);if(d<bd){bd=d;m=q;}}
  ev('tap',{f,x,z,ty,nw,u,mt:m,mf:f});
