@@ -27,7 +27,7 @@ function start(G) {
   // ---- tabs
   const tabs = {}; for (const t of G.tabs) { const b = el('button', 'tab', t.n); b.id = 'tab_' + t.id; b.onclick = () => { Snd.poke(); if (t.go) return t.go(); K.tab = t.id; if (K.fold) fold(false); K.tips['tab_' + t.id] = 1; paint(true); }; tabs[t.id] = b; $('tabs').append(b); }
   const fold = v => { K.fold = v; panel.classList.toggle('fold', v); $('fold').setAttribute('aria-expanded', !v); resize(); }; K.setFold = fold; $('fold').onclick = () => { fold(!K.fold); }; $('prev').onclick = () => { const p = G.page(K.tab); if (p.prev) { Snd.poke(); p.prev(); paint(true); } }; $('next').onclick = () => { const p = G.page(K.tab); if (p.next) { Snd.poke(); p.next(); paint(true); } };
-  for (const q of G.side || []) { const b = el('button', 'sb', q.svg); b.id = q.id; b.setAttribute('aria-label', q.label); b.onclick = () => { Snd.poke(); q.fn(K); paint(true); }; q.b = b; $('side').append(b); }
+  for (const q of G.side || []) { const b = el('button', 'sb', q.svg); b.id = q.id; b.setAttribute('aria-label', q.label); b.onclick = () => { Snd.knock(); q.fn(K); paint(true); }; q.b = b; $('side').append(b); }
   const snd = $('snd'); snd.onclick = () => { Snd.on = !Snd.on; snd.setAttribute('aria-pressed', Snd.on); if (Snd.on) { Snd.left = 0; Snd.start(); Snd.come(); } else Snd.leave(); };
   const full = $('full'); if (!app.requestFullscreen) full.hidden = true; full.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : app.requestFullscreen().catch(() => { full.hidden = true; }); } catch (e) { full.hidden = true; } };
   // ---- the book

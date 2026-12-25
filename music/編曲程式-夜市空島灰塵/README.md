@@ -57,5 +57,6 @@ python3 export.py
 - `clicks.py`：短的按鈕聲，全部濾掉低音、0.07 到 0.15 秒，放在背景音樂上面不會糊在一起。做出 `clicks.pkl`，`clicks/` 裡有 wav 可以聽
 - 夜市用的是玩家選的五種：點街上賺錢是小鈴（最喜歡）、買升級是硬幣（第二喜歡）、分頁是木魚、旁邊的按鈕是響棒、慶祝的亮光是三角鐵；彈指、算盤珠、鍋鏟不用。對應寫在 `pack2.py` 的 `CLICK`
 - `pack.py` 現在只做空島和灰塵
+- `pack3.py`：空島和灰塵也換上同樣五種短聲。它不重做音樂，只把短聲接在 `fx.mp3` 後面、在 `idx.json` 加上 `click` 和 `cn`，所以只需要 `clicks.pkl`。重跑 `pack.py` 之後要再跑一次 `pack3.py`
 
 `sfx2.py` 只需要部分錄音：VCSL 的箏、木魚、鐘、鑼、鼓、口哨、鐵琴，還有二胡、jRhodes3d 電鋼琴、body_percussion、synthesizer-percussion。
