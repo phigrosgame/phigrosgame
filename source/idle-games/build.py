@@ -13,5 +13,6 @@ if os.path.exists(f'snd/{g}/idx.json'):
     import shutil
     i=page.index('<script>\n'+src[0][:200]);page=page[:i]+'<script>window.__snd='+open(f'snd/{g}/idx.json').read()+'</script>\n'+page[i:]
     os.makedirs('out/'+g,exist_ok=True)
-    for k in('music.mp3','fx.mp3'):shutil.copy(f'snd/{g}/{k}',f'out/{g}/{k}')
+    for k in sorted(os.listdir(f'snd/{g}')):  # music.mp3 and fx.mp3, and music2.mp3 fx2.mp3 when the game has a second tune
+        if k.endswith('.mp3'):shutil.copy(f'snd/{g}/{k}',f'out/{g}/{k}')
 os.makedirs('out/'+g,exist_ok=True);open(f'out/{g}/index.html','w').write(page);print(g,len(page)//1024,'KB, font',len(b)//1024,'KB')

@@ -48,10 +48,12 @@ python3 export.py
 - 檢查用：`check.py`（音準、節拍、音量）、`clash.py`（互相打架的音）、`jumps.py`（雜音）、`bands.py`、`scan.py`
 - 請模型打分數：`ear.py`、`clap.py`、`vary.py`，要另外裝 `torch`、`torchaudio`、`transformers`、`audiobox_aesthetics`
 
-## 還沒做：夜市換音樂
+## 夜市的兩首（已經裝好）
 
-決定是預設「夜市-4-深夜收攤」，遊戲裡可以手動切換成「夜市-2-國風電音」。
+夜市預設放「夜市-4-深夜收攤」，畫面右上角的音符按鈕可以換成「夜市-2-國風電音」，遊戲會記住選了哪首。
 
-1. 在 `sfx.py` 幫 `n4`、`n2` 各做一套按鈕聲，用那首歌的樂器
-2. `pack.py` 加上這兩首，拍子和和弦已經在 `plan.json`
-3. `source/idle-games/core.js` 的 `Snd` 加切換，`fair2.js` 加按鈕，記住玩家選哪首
+- `sfx2.py`：兩首各一套按鈕聲。深夜收攤用電鋼琴、箏、二胡和輕的廟口打擊；國風電音用箏、二胡短音、拍手和廟鼓。做出 `sfx2.pkl`
+- `pack2.py`：音樂直接拿上一層的 mp3（不用下載錄音），加上 `sfx2.pkl` 和 `plan.json` 的拍子、和弦，做成 `source/idle-games/snd/fair3/` 的 `music.mp3`、`fx.mp3`（深夜收攤）、`music2.mp3`、`fx2.mp3`（國風電音）和 `idx.json`
+- `pack.py` 現在只做空島和灰塵
+
+`sfx2.py` 只需要部分錄音：VCSL 的箏、木魚、鐘、鑼、鼓、口哨、鐵琴，還有二胡、jRhodes3d 電鋼琴、body_percussion、synthesizer-percussion。
