@@ -5,3 +5,4 @@ __pycache__/
 *.npy
 *.pkl
 cat.json
+clicks/

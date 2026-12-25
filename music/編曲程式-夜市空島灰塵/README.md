@@ -54,6 +54,8 @@ python3 export.py
 
 - `sfx2.py`：兩首各一套按鈕聲。深夜收攤用電鋼琴、箏、二胡和輕的廟口打擊；國風電音用箏、二胡短音、拍手和廟鼓。做出 `sfx2.pkl`
 - `pack2.py`：音樂直接拿上一層的 mp3（不用下載錄音），加上 `sfx2.pkl` 和 `plan.json` 的拍子、和弦，做成 `source/idle-games/snd/fair3/` 的 `music.mp3`、`fx.mp3`（深夜收攤）、`music2.mp3`、`fx2.mp3`（國風電音）和 `idx.json`
+- `clicks.py`：短的按鈕聲，全部濾掉低音、0.07 到 0.15 秒，放在背景音樂上面不會糊在一起。做出 `clicks.pkl`，`clicks/` 裡有 wav 可以聽
+- 夜市用的是玩家選的五種：點街上賺錢是小鈴（最喜歡）、買升級是硬幣（第二喜歡）、分頁是木魚、旁邊的按鈕是響棒、慶祝的亮光是三角鐵；彈指、算盤珠、鍋鏟不用。對應寫在 `pack2.py` 的 `CLICK`
 - `pack.py` 現在只做空島和灰塵
 
 `sfx2.py` 只需要部分錄音：VCSL 的箏、木魚、鐘、鑼、鼓、口哨、鐵琴，還有二胡、jRhodes3d 電鋼琴、body_percussion、synthesizer-percussion。
