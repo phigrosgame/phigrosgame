@@ -1,0 +1,5 @@
+const B=FairArt.B,T=performance.now();const w=scene(470,0,60);const info=[];
+const L=[['flats',0,60,45,5],['flats',1,60,45,6],['flats',2,60,45,5],['temple'],['gate',5],['banyan',4],['wheelbase'],['arbor'],['screen'],['bus'],['garbage'],['speaker'],['lampost'],['pole'],['vend'],['bin'],['fuse'],['tree'],['barrier'],['scooter'],['stop'],['table',1],['para'],['stool'],['pool'],['claw'],['wall'],['toys'],['rack'],['cover'],['bollard'],['weed'],['skylan'],['ufo'],['dog'],['kitty'],['duck']];
+const P=[[-180,-210],[-60,-210],[60,-210],[-120,-60],[90,-30],[190,-70],[-170,60],[-60,60],[60,60],[150,60]];
+L.forEach((a,i)=>{const t0=performance.now();let s=B[a[0]](...a.slice(1));if(!(s instanceof GPU.Thing))s=new GPU.Thing([[s,0]],{});let X,Y;if(i<10){[X,Y]=P[i]}else{const j=i-10;X=-205+(j%9)*51;Y=130+(j/9|0)*62;}const x=(X+Y/.643)/2,z=(Y/.643-X)/2;w.add(s,x,0,z);info.push(a[0]+' '+(performance.now()-t0|0)+'/'+s.make().n);});
+w.lamps=[];w.lights();R.begin();w.draw();R.end(w.list);return [performance.now()-T|0,R.tri,R.px,info.join(' ')];

@@ -1,0 +1,3 @@
+const {ST}=Fair;const T=performance.now();const w=scene(300,0,28);const info=[];
+[[0,3],[6,1],[7,4],[12,3],[18,3],[24,3],[30,3],[14,0],[25,0],[9,0]].forEach(([k,v],i)=>{const s=ST[k],o={t:s.n,a:s.a,b:s.b,bg:s.bg,fg:s.fg,food:s.food,dish:s.dish,k};const c=i%3,r=i/3|0,X=(c-1)*88+(r&1?0:0),Y=r*92-120;const x=(X+Y/.643)/2,z=(Y/.643-X)/2;const t0=performance.now(),t=FairArt[FairArt.KIND[s.d]](o,v);w.add(t,x,0,z);w.lamp(x,0,z+8,[1,.76,.46],34,{k:.7});info.push(s.n+' '+(performance.now()-t0|0)+'ms '+t.make().n);});
+w.lights();R.begin();w.draw();R.end(w.list);return [performance.now()-T|0,R.tri,R.px,info.join('｜')];

@@ -1,0 +1,4 @@
+const T=performance.now();const w=scene(210,0,16);w.lights();R.begin();const ids=Object.keys(FairArt.odd);const info=[];
+ids.forEach((id,i)=>{const X=(i%7-3)*28,Y=(i/7|0)*30-60,x=(X+Y/.643)/2,z=(Y/.643-X)/2;const o=FairArt.odd[id];const yaw=0;let p=typeof o.pose==='function'?o.pose(1+i):Folk.POSE[o.pose]?Folk.POSE[o.pose](1+i):{a:[0,0,0,0],b:[0,0,0,0],y:0};try{R.put(o.t,x,p.y,z,yaw,{a:p.a,b:p.b});if(o.more)o.more(R,x,0,z,1+i,yaw);}catch(e){info.push(id+':'+e.message)}});
+['pupil','player','groom','bride','guide','cop','reporter','camera','god','prince','ali'].forEach((id,i)=>{const X=(i%11-5)*18,Y=104+(i&1)*10,x=(X+Y/.643)/2,z=(Y/.643-X)/2;const p=Folk.POSE.stand(i);try{R.put(FairArt.cast[id],x,p.y,z,0,{a:p.a,b:p.b});}catch(e){info.push(id+':'+e.message)}});
+R.end(w.list);return [performance.now()-T|0,R.tri,R.px,info.join(' ')];

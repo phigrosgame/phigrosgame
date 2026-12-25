@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>挖到底</title>
+<meta name="claude:search" content="像素風放置挖土遊戲。點地面就有小矮人跳出來挖，賺錢叫來鼴鼠、炸彈哥布林、鑽頭車、龍和黑洞，一路挖過十層地底，把埋在土裡的東西整個挖出來，最後把地球挖穿。沒有敵人，也不會輸。An idle digging clicker with falling sand, water, lava and lit pixel art.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONT*/
+:root{color-scheme:dark;--soil:#2b1a16;--soil2:#3c2620;--line:#120a0a;--cream:#ffeec9;--dim:#c9a98a;--gold:#ffd23f;--clay:#8a5236;--grass:#6fbf4a;--red:#e2572f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#180e0c;color:var(--cream);font:16px/1.4 "Cubic 11","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+canvas{image-rendering:pixelated;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:relative;height:100%;max-width:520px;margin:auto;overflow:hidden;background:var(--soil)}
+#cv{position:absolute;inset:0 0 auto;width:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;background:var(--soil);z-index:20}
+#top{position:absolute;inset:8px 10px auto;pointer-events:none;display:grid;grid-template-columns:1fr auto;gap:6px 8px;z-index:3}
+#top>*{pointer-events:auto}
+.cash{justify-self:start;display:flex;align-items:center;gap:8px;background:rgba(24,12,10,.72);border:2px solid var(--line);padding:4px 12px 4px 6px;pointer-events:none}
+.cash svg{width:28px;height:28px}
+.cash b{display:block;font-size:24px;line-height:1.05;color:var(--gold);font-weight:400}
+.cash small{display:block;font-size:13px;color:var(--cream);line-height:1.2}
+.sq{display:flex;gap:6px}
+.sq button{width:44px;height:44px;background:rgba(24,12,10,.72);border:2px solid var(--line);display:grid;place-items:center}
+.sq svg{width:24px;height:24px}
+#snd[aria-pressed=false] .wave{display:none}
+#snd[aria-pressed=true] .x{display:none}
+#goal{grid-column:1/-1;background:rgba(24,12,10,.72);border:2px solid var(--line);padding:4px 10px 7px;width:min(290px,calc(100% - 40px));pointer-events:none}
+#goal div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:15px;line-height:1.5;white-space:nowrap}
+#lname{color:var(--cream)}#gtxt{color:var(--dim)}
+#goal .bar{height:8px;background:#120a0a}
+#gbar{height:100%;width:0;background:var(--grass)}
+#goal.wall #gbar{background:var(--red)}#goal.wall #gtxt{color:#ffb08a}
+#globe{position:absolute;right:12px;top:118px;width:16px;height:min(230px,30vh);z-index:2;display:flex;flex-direction:column;gap:3px;pointer-events:none}
+#globe i{flex:1;background:rgba(24,12,10,.62);border:2px solid var(--line)}
+#globe i.on{background:var(--grass)}#globe i.now{background:#c98a4a}
+#globe span{position:absolute;top:100%;right:-6px;margin-top:3px;font-size:13px;white-space:nowrap;color:var(--cream);text-shadow:0 1px 0 #000,0 0 4px #000}
+#drill{position:absolute;right:15px;transform:translateY(-50%);width:0;height:0;border:7px solid transparent;border-left:9px solid var(--gold)}
+</style>
+<main id="app">
+  <canvas id="cv" aria-label="地底剖面，點一下就挖"></canvas>
+  <div id="top">
+    <div class="cash"><svg viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#7a4a10" d="M4 0h6v1h2v2h1v1h1v6h-1v1h-1v2h-2v1H4v-1H2v-2H1v-1H0V4h1V3h1V1h2z"/><path fill="#ffd23f" d="M4 1h6v1h2v2h1v6h-1v2h-2v1H4v-1H2v-2H1V4h1V2h2z"/><path fill="#fff2a8" d="M4 2h5v1H5v1H3v4H2V4h1V3h1z"/><path fill="#c98a1a" d="M6 4h2v6H6zM11 5h1v5h-1v2H5v-1h5v-1h1z"/></svg><div><b id="money">0</b><small id="rate">每秒 +0</small></div></div>
+    <div class="sq">
+      <button id="full" aria-label="全螢幕"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#ffeec9" d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z"/></svg></button>
+      <button id="snd" aria-label="聲音" aria-pressed="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#ffeec9" d="M1 4h2V3h1V2h1V1h1v10H5v-1H4V9H3V8H1z"/><path class="wave" fill="#ffd23f" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="x" fill="#e2572f" d="M8 4h1v1h1V4h1v1h-1v2h1v1h-1V7H9v1H8V7h1V5H8z"/></svg></button>
+    </div>
+    <div id="goal"><div><span id="lname">第 1 層　後院</span><span id="gtxt"></span></div><div class="bar"><div id="gbar"></div></div></div>
+  </div>
+  <div id="globe" aria-hidden="true"><div id="drill"></div><span>另一面</span></div>
+
+<style>
+#ban{position:absolute;left:0;right:0;top:27%;text-align:center;pointer-events:none;opacity:0;z-index:4;text-shadow:0 3px 0 var(--line),0 0 14px rgba(0,0,0,.6)}
+#ban small{display:block;font-size:20px;color:var(--gold)}#ban b{font-size:52px;font-weight:400;line-height:1.1}
+#ban.on{animation:ban 3s both}
+@keyframes ban{0%{opacity:0;transform:scale(1.5)}12%,75%{opacity:1;transform:none}to{opacity:0}}
+#toast{position:absolute;left:50%;top:124px;transform:translate(-50%,-14px);opacity:0;pointer-events:none;transition:.22s;z-index:6;display:flex;align-items:center;gap:12px;background:#fff1d0;color:#3a2018;border:3px solid var(--line);padding:8px 14px 8px 10px;width:max-content;max-width:min(320px,86%)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.ti{flex:none;width:52px;height:52px;display:grid;place-items:center;background:#5a3a2c}
+.tt b{font-weight:400;font-size:19px;display:block}.tt small{display:block;font-size:14px;color:#7a5140}.tt em{font-style:normal;display:block;font-size:15px}
+.c{color:#a86a00}.yes{color:#2f7d3a}.nope{color:#a8503a}
+#ask{position:absolute;left:10px;right:10px;bottom:0;transform:translateY(20px);opacity:0;pointer-events:none;transition:.2s;z-index:5;background:#fff1d0;color:#3a2018;border:3px solid var(--line);padding:8px 10px 10px}
+#ask.on{opacity:1;transform:none;pointer-events:auto}
+#ask p{margin:0 0 7px;font-size:17px;text-align:center}#ask p b{font-weight:400;color:#b8431c}#ask p.bet{margin:4px 0}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.opts button{min-height:50px;padding:4px;background:#ffc94a;border:3px solid var(--line);box-shadow:inset 0 -4px 0 #d8902a;font-size:16px;line-height:1.15;color:#3a2018}
+.opts button:active{box-shadow:none;transform:translateY(2px)}
+</style>
+  <div id="ban"></div>
+  <div id="toast" role="status"></div>
+
+<style>
+#sheet{position:absolute;inset:auto 0 0;height:clamp(238px,37%,330px);background:var(--soil);border-top:4px solid var(--line);display:flex;flex-direction:column;z-index:4;transition:height .2s}
+#sheet.tall{height:72%}
+#askwrap{position:absolute;left:0;right:0;bottom:100%}
+#bar{display:flex;justify-content:space-between;align-items:stretch;background:var(--line);padding:0 6px}
+#tabs{display:flex;gap:4px}
+#tabs button{position:relative;height:42px;padding:0 14px;background:#22130f;color:var(--dim);font-size:16px}
+#tabs button[aria-selected=true]{background:var(--soil);color:var(--cream)}
+#mcount{font-size:13px;margin-left:5px;color:var(--gold)}
+#mdot{position:absolute;right:3px;top:5px;width:8px;height:8px;background:var(--red)}
+#qty{display:flex;align-items:center;gap:3px}
+#qty button{height:34px;min-width:40px;padding:0 7px;font-size:14px;color:var(--dim);background:#22130f}
+#qty button[aria-pressed=true]{background:var(--clay);color:#fff}
+#body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.row{display:grid;grid-template-columns:54px minmax(0,1fr) 112px;gap:9px;align-items:center;background:var(--soil2);border:2px solid var(--line);padding:5px;margin-bottom:5px}
+.row.h{display:none}
+.row.q{grid-template-columns:36px minmax(0,1fr) 112px;padding:3px 5px}.row.q .ic{width:36px;height:34px}.row.q .ic canvas{filter:brightness(0) opacity(.6);transform:scale(.62)}.row.q .ds,.row.q .br,.row.q .buy span{display:none}.row.q .buy{height:34px;border-width:2px}
+.ic{width:54px;height:54px;background:#563528;display:grid;place-items:center;overflow:hidden}
+.nm b{font-weight:400;font-size:18px}.nm i{font-style:normal;color:var(--gold);margin-left:7px;font-size:17px}
+.nm{line-height:1.2;white-space:nowrap;overflow:hidden}.ds{font-size:14px;color:var(--dim);line-height:1.25;white-space:nowrap;overflow:hidden}
+.br{position:relative;height:16px;margin-top:3px;background:#1c100d;overflow:hidden}.br u{position:absolute;inset:0 auto 0 0;background:#7a4a2c}.br span{position:relative;display:block;font-size:13px;line-height:16px;text-align:center;color:#ffdcae;white-space:nowrap}
+.buy{height:54px;border:3px solid var(--line);background:linear-gradient(90deg,#7a4e36 var(--f,0%),#4a3028 0);color:#c9a98a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;touch-action:manipulation}
+.buy span{font-size:14px}.buy b{font-weight:400;font-size:18px}
+.buy.ok{background:var(--gold);color:#3a2010;box-shadow:inset 0 -5px 0 #d8902a}
+.buy.ok:active{box-shadow:none;transform:translateY(2px)}
+.row.hit{animation:hit .22s}
+@keyframes hit{40%{background:#8a5a3a}}
+.mhead{margin:4px 6px;font-size:16px}.mhead b,.msay b{font-weight:400;color:var(--gold)}
+.msay{position:sticky;top:-6px;z-index:1;margin:0 0 6px;padding:8px 10px;min-height:62px;background:#fff1d0;color:#3a2018;font-size:16px}.msay b{color:#a8431c}.msay span{font-size:14px;color:#7a5140}
+.shelf{margin-bottom:8px}.shelf h3{margin:0 6px 3px;font-weight:400;font-size:15px;color:var(--dim)}
+.items{display:flex;gap:5px;padding:6px 6px 0;background:#4a2d22;border-bottom:7px solid #7a4a2c}
+.item{flex:1;height:80px;display:grid;place-items:end center;padding-bottom:2px;overflow:hidden}.item.big{flex:2.2}.item.sel{background:#7a4a2c}.item.have:active{transform:translateY(-3px)}
+.far{opacity:.5}
+</style>
+  <section id="sheet" aria-label="隊伍和博物館">
+    <div id="askwrap"><div id="ask"></div></div>
+    <div id="bar"><div id="tabs" role="tablist"><button role="tab" data-t="crew" id="tab-crew" aria-selected="true">隊伍</button><button role="tab" data-t="museum" id="tab-museum" aria-selected="false">博物館<span id="mcount"></span><span id="mdot" hidden></span></button></div>
+      <div id="qty"><button data-n="1" id="q1" aria-pressed="true">1 個</button><button data-n="10" id="q10" aria-pressed="false">10 個</button><button data-n="0" id="qm" aria-pressed="false">到兩倍</button></div></div>
+    <div id="body"><div id="crew"></div><div id="museum" hidden></div></div>
+  </section>
+
+<style>
+#over{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:rgba(18,8,6,.62);opacity:0;pointer-events:none;transition:.18s;padding:16px}
+#over.on{opacity:1;pointer-events:auto}
+#card{width:min(340px,100%);background:#fff1d0;color:#3a2018;border:4px solid var(--line);padding:14px 16px 16px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.35)}
+#over.on #card{animation:pop .3s}
+@keyframes pop{0%{transform:scale(.7)}70%{transform:scale(1.05)}}
+#card p{margin:0}.k{font-size:17px;color:#a8431c}
+#card h2{margin:6px 0 2px;font-weight:400;font-size:32px;line-height:1.15}
+.ln{font-size:16px;color:#6a4636}.ht{font-size:18px;margin-top:6px!important}.ht em{font-style:normal}.gn{font-size:18px;margin-top:8px!important}.gn b{font-weight:400;color:#2f7d3a}
+.stage{position:relative;height:222px;margin:8px -16px 0;display:grid;place-items:center;background:#6a3f2c;overflow:hidden}
+.stage canvas{position:relative}
+.rays{position:absolute;inset:-60%;background:repeating-conic-gradient(#8a5636 0 15deg,#6a3f2c 0 30deg);animation:spin 26s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.ok{margin-top:12px;width:100%;height:54px;background:var(--gold);border:3px solid var(--line);box-shadow:inset 0 -5px 0 #d8902a;font-size:20px;color:#3a2010}
+.ok:active{box-shadow:none;transform:translateY(2px)}
+#finger{position:absolute;left:0;top:0;width:0;height:0;z-index:12;pointer-events:none}
+#finger svg{position:absolute;left:-9px;top:-3px;width:58px;height:66px;animation:poke .8s infinite;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+#finger::before{content:"";position:absolute;left:-26px;top:-26px;width:52px;height:52px;border:4px solid #fff;border-radius:50%;animation:ring .8s infinite}
+@keyframes poke{0%,100%{transform:translate(8px,12px)}45%{transform:none}}
+@keyframes ring{0%,40%{transform:scale(.2);opacity:0}50%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+#hint{position:absolute;transform:translate(-50%,-50%);z-index:12;pointer-events:none;background:#fff;color:#2a1610;border:3px solid var(--line);padding:6px 12px;font-size:18px;width:max-content;max-width:250px;text-align:center;line-height:1.25}
+</style>
+  <div id="finger" hidden><svg viewBox="0 0 14 16" shape-rendering="crispEdges"><path fill="#120a0a" d="M2 0h2v1h1v5h1V5h2v1h2v1h2v1h1v5h-1v2h-1v1H5v-1H4v-1H3v-1H2v-1H1v-1H0V8h1V7h1V1H1V0z"/><path fill="#ffe0bd" d="M2 1h2v6h1V6h2v2h1V7h1v2h1V8h1v1h1v4h-1v2H6v-1H5v-1H4v-1H3v-1H2v-1H1V8h1v1h1V8H2z"/><path fill="#fff6e6" d="M2 1h1v6H2zM5 6h1v1H5z"/></svg></div>
+  <div id="hint" hidden></div>
+  <div id="over"><div id="card" role="dialog" aria-live="polite"></div></div>
+  <div id="load">挖到底</div>
+</main>
+<!--SCRIPTS-->
+</body>
+</html>

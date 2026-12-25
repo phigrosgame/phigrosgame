@@ -1,0 +1,8 @@
+{
+ "name": "dig",
+ "private": true,
+ "description": "挖到底",
+ "dependencies": {
+  "@fontpkg/cubic-11": "1.100.1"
+ }
+}

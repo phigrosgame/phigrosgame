@@ -1,0 +1,3 @@
+const T=performance.now();const w=scene(300,0,30);R.S.am=[.86,.86,.9];R.S.gr=[.5,.48,.5];R.S.sunC=[.62,.58,.5];R.S.dark=0;R.S.win=0;R.S.pow=1;w.nightK=0;w.lights();R.begin();const info=[];
+const I=IsleArt;['farm','fac','office','hotel'].forEach((k,r)=>I.make[k].forEach((f,l)=>{const X=(l-2)*54,Y=r*52-66,x=(X+Y/.643)/2,z=(Y/.643-X)/2;try{const t0=performance.now(),m=f(r+l),t1=performance.now();const th=new GPU.Thing([[m,0]],{});R.sync=1;R.put(th,x,0,z);info.push(k+(l+1)+':'+(t1-t0|0)+'/'+(performance.now()-t1|0));}catch(e){info.push(k+(l+1)+'!! '+e.message+e.stack.slice(0,300))}}));
+R.end(w.list);return [performance.now()-T|0,R.tri,info.join(' ')];

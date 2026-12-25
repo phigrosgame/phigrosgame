@@ -1,0 +1,2 @@
+const w=scene(120,0,0);const {Vx}=VX;const mk=(y0,y1,c,r)=>FairArt.thing(new Vx().cyl(0,0,y0,y1,r,r,c));w.add(mk(-1,1,'#ff0000',12),-14,0,14);w.add(mk(-1,1,'#ff0000',12),-4,5,4);w.add(mk(10,14,'#ff0000',12),6,0,-6);w.add(FairArt.thing(new Vx().box(-12,-1,-12,12,1,12,'#ff0000')),18,0,-18);
+w.lights();R.begin();w.draw();R.end(w.list);const g=R.gl;return JSON.stringify([g.getError(),g.getParameter(g.DEPTH_BITS)]);

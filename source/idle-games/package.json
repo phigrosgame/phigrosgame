@@ -1,0 +1,8 @@
+{
+ "name": "idle-games",
+ "private": true,
+ "description": "夜市長大中、空島小城市、一粒灰塵",
+ "dependencies": {
+  "@fontpkg/cubic-11": "1.100.1"
+ }
+}

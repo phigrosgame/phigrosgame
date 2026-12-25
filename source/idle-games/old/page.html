@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="{{META}}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONT*/
+:root{color-scheme:dark;{{THEME}}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 "Cubic 11","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+b,h2,h3{font-weight:400}
+canvas{image-rendering:pixelated;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:relative;height:100%;max-width:560px;margin:auto;overflow:hidden;background:var(--bg)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;background:var(--bg);z-index:20}
+#app::before{content:"";position:absolute;inset:0 0 auto;height:128px;background:linear-gradient(rgba(4,3,10,.62),rgba(4,3,10,.36) 55%,transparent);z-index:2;pointer-events:none}
+#head{position:absolute;left:12px;right:112px;top:10px;pointer-events:none;z-index:3;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000,0 2px 0 #000,0 0 10px rgba(0,0,0,.8)}
+#h1{font-size:30px;line-height:1.1}
+#h2{font-size:16px;color:var(--accent)}
+#h3{font-size:14px;color:var(--dim);margin-top:3px}
+.hb{height:7px;margin-top:4px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.22);max-width:230px}
+#hb{height:100%;width:0;background:var(--accent)}
+#sq{position:absolute;right:10px;top:10px;display:flex;gap:6px;z-index:3}
+#sq button{width:44px;height:44px;background:var(--panel);border:2px solid var(--line);display:grid;place-items:center}
+#sq svg{width:24px;height:24px}
+#snd[aria-pressed=false] .wave,#snd[aria-pressed=true] .x{display:none}
+#ban{position:absolute;left:0;right:0;top:22%;text-align:center;pointer-events:none;opacity:0;z-index:4;text-shadow:0 3px 0 #000,0 0 14px rgba(0,0,0,.7)}
+#ban small{display:block;font-size:18px;color:var(--accent)}#ban b{font-size:44px;line-height:1.1}
+#ban.on{animation:ban 2.6s both}
+@keyframes ban{0%{opacity:0;transform:scale(1.5)}12%,72%{opacity:1;transform:none}to{opacity:0}}
+#head,#sq,#panel{transition:opacity .5s}.film #head,.film #sq,.film #panel{opacity:0;pointer-events:none}
+#toast{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,14px);opacity:0;pointer-events:none;transition:.2s;z-index:6;display:flex;align-items:center;gap:10px;background:var(--paper);color:var(--pink);border:3px solid var(--line);padding:6px 14px 6px 8px;width:max-content;max-width:min(330px,92%)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.ti{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--tile)}
+.tt b{font-size:18px;display:block;line-height:1.2}.tt small{display:block;font-size:14px;opacity:.8;line-height:1.25}
+#panel{position:absolute;inset:auto 0 0;z-index:5;padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--fade) 26%)}
+#coins{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-height:40px}
+#coins div{flex:1;text-shadow:0 2px 0 #000}
+#money{font-size:24px;line-height:1.05;color:var(--accent)}#rate{font-size:14px;display:block;line-height:1.2}
+#coins.hot #rate{color:#fff;animation:blink .4s infinite}@keyframes blink{50%{opacity:.4}}
+.chip{height:40px;padding:0 13px;background:var(--panel);border:2px solid var(--line);font-size:16px}
+#auto[aria-pressed=true]{background:var(--on);color:#fff}
+#up{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;height:80px;padding:0 14px 0 9px;background:var(--off);border:4px solid var(--line);text-align:left;overflow:hidden;color:var(--ink);touch-action:none}
+#upf{position:absolute;inset:0 auto 0 0;background:var(--off2)}
+#up>*{position:relative}#up>#upf{position:absolute}
+#upic{width:60px;height:60px;background:var(--tile);display:grid;place-items:center}
+#upn{font-size:22px;line-height:1.1}#uplv{font-size:15px;margin-left:8px;opacity:.85}
+#upd{display:block;font-size:14px;line-height:1.25;opacity:.85}
+#upp{font-size:22px}#upl{display:block;font-size:14px;line-height:1.1;text-align:right;opacity:.85}
+#up.ok{background:var(--go);color:var(--goink);box-shadow:inset 0 -7px 0 var(--go2)}#up.ok #upf{opacity:0}
+#up.ok:active{box-shadow:inset 0 0 0 transparent;transform:translateY(3px)}
+#up.hit{animation:hit .16s}@keyframes hit{40%{filter:brightness(1.35)}}
+#sheet{position:absolute;inset:auto 0 0;height:62%;background:var(--sheet);border-top:4px solid var(--line);z-index:7;transform:translateY(105%);transition:transform .22s;display:flex;flex-direction:column}
+#sheet.on{transform:none}
+#sheet header{display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 14px;font-size:18px}
+#list{overflow-y:auto;overscroll-behavior:contain;padding:0 8px 12px;touch-action:pan-y}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) 104px;gap:9px;align-items:center;background:var(--tile2);border:2px solid var(--line);padding:4px;margin-bottom:5px}
+.row.k0{display:none}.row.k1 canvas{filter:brightness(0) opacity(.6)}
+.ic{width:48px;height:48px;background:var(--tile);display:grid;place-items:center;overflow:hidden}
+.mid b{display:block;font-size:18px;line-height:1.2}.mid small{font-size:14px;color:var(--dim)}
+.row .buy{height:46px;border:2px solid var(--line);background:var(--off);font-size:17px}.row .buy.ok{background:var(--go);color:var(--goink)}
+#over{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:.18s;padding:16px}
+#over.on{opacity:1;pointer-events:auto}
+#card{width:min(340px,100%);background:var(--paper);color:var(--pink);border:4px solid var(--line);padding:16px;text-align:center}
+#card p{margin:0}.k{font-size:17px}#card h2{margin:6px 0 2px;font-size:30px;line-height:1.2}.ln{font-size:16px;opacity:.85}.gn{font-size:20px;margin-top:8px!important}
+.ok2,.ok:not(#up):not(.buy){margin-top:14px;width:100%;height:54px;background:var(--go);color:var(--goink);border:3px solid var(--line);box-shadow:inset 0 -5px 0 var(--go2);font-size:20px}
+#finger{position:absolute;left:0;top:0;width:0;height:0;z-index:12;pointer-events:none}
+#finger svg{position:absolute;left:-9px;top:-3px;width:58px;height:66px;animation:poke .8s infinite;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+#finger::before{content:"";position:absolute;left:-26px;top:-26px;width:52px;height:52px;border:4px solid #fff;border-radius:50%;animation:ring .8s infinite}
+@keyframes poke{0%,100%{transform:translate(8px,12px)}45%{transform:none}}
+@keyframes ring{0%,40%{transform:scale(.2);opacity:0}50%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+#hint{position:absolute;transform:translate(-50%,-50%);z-index:12;pointer-events:none;background:#fff;color:#1a1210;border:3px solid #120a0a;padding:6px 12px;font-size:18px;width:max-content;max-width:250px;text-align:center;line-height:1.25}
+</style>
+<main id="app">
+  <canvas id="cv" aria-label="{{TITLE}}"></canvas>
+  <div id="head"><div id="h1"></div><div id="h2"></div><div class="hb"><div id="hb"></div></div><div id="h3"></div></div>
+  <div id="sq">
+    <button id="full" aria-label="全螢幕"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#f4efe2" d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z"/></svg></button>
+    <button id="snd" aria-label="聲音" aria-pressed="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#f4efe2" d="M1 4h2V3h1V2h1V1h1v10H5v-1H4V9H3V8H1z"/><path class="wave" fill="#f4efe2" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="x" fill="#ff6a5a" d="M8 4h1v1h1V4h1v1h-1v2h1v1h-1V7H9v1H8V7h1V5H8z"/></svg></button>
+  </div>
+  <div id="ban"></div>
+  <section id="panel">
+    <div id="toast" role="status"></div>
+    <div id="coins"><div><b id="money">0</b><span id="rate"></span></div><button id="auto" class="chip" aria-pressed="false" hidden>自動升級</button><button id="more" class="chip">全部</button></div>
+    <button id="up"><span id="upf"></span><span id="upic"></span><span><b id="upn"></b><span id="uplv"></span><span id="upd"></span></span><span><span id="upl">升級</span><b id="upp"></b></span></button>
+  </section>
+  <section id="sheet"><header><span>想自己挑也可以</span><button id="close" class="chip">關閉</button></header><div id="list"></div></section>
+  <div id="finger" hidden><svg viewBox="0 0 14 16" shape-rendering="crispEdges"><path fill="#120a0a" d="M2 0h2v1h1v5h1V5h2v1h2v1h2v1h1v5h-1v2h-1v1H5v-1H4v-1H3v-1H2v-1H1v-1H0V8h1V7h1V1H1V0z"/><path fill="#ffe0bd" d="M2 1h2v6h1V6h2v2h1V7h1v2h1V8h1v1h1v4h-1v2H6v-1H5v-1H4v-1H3v-1H2v-1H1V8h1v1h1V8H2z"/><path fill="#fff6e6" d="M2 1h1v6H2zM5 6h1v1H5z"/></svg></div>
+  <div id="hint" hidden></div>
+  <div id="over"><div id="card" role="dialog" aria-live="polite"></div></div>
+  <div id="load">{{TITLE}}</div>
+</main>
+<!--SCRIPTS-->
+</body>
+</html>

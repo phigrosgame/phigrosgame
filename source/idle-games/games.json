@@ -1,0 +1,61 @@
+{
+ "dust": {
+  "title": "一粒灰塵",
+  "meta": "像素風長大遊戲。從一粒灰塵開始，每個階段都有一排小升級可以點：棉絮、水晶、火山、海洋、光環、戴森球、旋臂。星球可以用手指轉、可以放大，上面藏了很多怪東西等你找。最後變成整個銀河。An incremental space game where a speck of dust grows into a galaxy, with dozens of small upgrades and hidden things to find.",
+  "js": [
+   "vox",
+   "models",
+   "dustmodels",
+   "dustdata",
+   "dust1",
+   "dust2",
+   "dust3"
+  ],
+  "theme": "--bg:#07060c;--ink:#f4efe6;--dim:#b3adc0;--accent:#ffb08a;--panel:rgba(14,12,24,.78);--line:#040308;--fade:rgba(7,6,12,.9);--paper:#f7ead8;--pink:#2c1c24;--tile:#2a2238;--tile2:#1c1728;--sheet:#12101c;--off:#241e34;--off2:#4a3a5c;--on:#3f7a6a;--go:#ff8a5c;--go2:#c8542e;--goink:#2a0f0c",
+  "v2": 1
+ },
+ "fair3": {
+  "title": "夜市長大中",
+  "meta": "夜市經營遊戲，像素小人和攤位都畫得很細。從一攤雞排開始，點攤位就會升級，開到六區三十六攤：小吃街、廟口、遊樂區、後車廂、美食廣場、河岸。可以放大看每一攤在賣什麼，人群裡還藏了三十六個怪客人。A Taiwanese night market tycoon in detailed voxel pixel art with 36 stalls to upgrade by tapping and hidden odd customers to find.",
+  "js": [
+   "vx",
+   "gpu",
+   "folk",
+   "fairart",
+   "fairart2",
+   "fairart3",
+   "fairart4",
+   "fairart5",
+   "nightdata",
+   "edge",
+   "fair1",
+   "fair2"
+  ],
+  "theme": "--bg:#140e28;--ink:#fff6e6;--dim:#c8bcd8;--accent:#ffd65a;--panel:rgba(34,22,58,.88);--line:#0c0716;--fade:rgba(18,11,36,.95);--paper:#fff3dc;--pink:#3a1c24;--tile:#43306a;--tile3:#6a4c9c;--tile2:#2c2048;--sheet:#1c1432;--off:#352850;--off2:#6a5094;--on:#3f8a70;--go:#ff6a4a;--go2:#c0342c;--goink:#fff8e6",
+  "v3": 1
+ },
+ "isle3": {
+  "title": "空島小城市",
+  "meta": "空中城市經營遊戲，每一棟房子都畫得很細。在飄在天上的島蓋住宅、商店、農田、工廠，蓋在哪裡會影響分數，人口越多能蓋的東西越多：車站、動物園、摩天輪、大學、太空電梯。街上有三十六個小故事等你發現。A floating island city builder in detailed voxel pixel art: where you place things matters, population unlocks new buildings, and 36 little stories hide in the streets.",
+  "js": [
+   "vx",
+   "gpu",
+   "folk",
+   "fairart",
+   "fairart2",
+   "fairart3",
+   "fairart4",
+   "isleart",
+   "isleart2",
+   "isleart3",
+   "isledata",
+   "edge",
+   "isle1",
+   "isle2",
+   "isletales",
+   "isle3"
+  ],
+  "theme": "--bg:#4a9ae0;--ink:#f8fbff;--dim:#c0d2e8;--accent:#ffe27a;--panel:rgba(20,46,84,.9);--line:#081426;--fade:rgba(12,30,58,.95);--paper:#f6fbff;--pink:#1c3048;--tile:#2e5488;--tile3:#4a7ab8;--tile2:#183054;--sheet:#122848;--off:#234470;--off2:#4474ac;--on:#2f8a6a;--go:#ffcf4a;--go2:#d8942a;--goink:#3a2408",
+  "v3": 1
+ }
+}

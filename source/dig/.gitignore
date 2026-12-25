@@ -1,0 +1,6 @@
+node_modules/
+index.html
+chars.txt
+font.woff2
+__pycache__/
+*.png

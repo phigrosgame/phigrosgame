@@ -1,0 +1,7 @@
+recordings/
+__pycache__/
+*.so
+*.wav
+*.npy
+*.pkl
+cat.json
