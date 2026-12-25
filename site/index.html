@@ -12,7 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 main{max-width:1240px;margin:auto;padding:28px 16px 56px}
 h1{font-size:clamp(32px,8vw,48px);line-height:1.1;margin:0 0 24px;font-weight:900}
-h2{font-size:22px;margin:36px 0 12px}
+h2{font-size:22px;margin:36px 0 12px}h1+h2{margin-top:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,46%),1fr));gap:12px}
 @media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}}
 .grid a{display:flex;flex-direction:column;background:var(--card);color:inherit;text-decoration:none;border-radius:14px;overflow:hidden;transition:transform .15s}
@@ -28,13 +28,19 @@ span{display:block;font-size:13px;color:var(--sub);margin-top:4px}
 <body>
 <main>
 <h1>桐溓的小遊戲</h1>
+<h2>遊戲</h2>
 <div class="grid" id="games"></div>
-<h2>小工具</h2>
+<h2>工具</h2>
 <div class="grid" id="tools"></div>
+<h2>成品展示</h2>
+<div class="grid" id="shows"></div>
 </main>
 <script>
-// 新增作品：建一個資料夾放 index.html，縮圖放 thumbs/資料夾名.jpg，再在這裡加一行
+// 新增作品：建一個資料夾放 index.html，縮圖放 thumbs/資料夾名.jpg，再在對應的清單（遊戲／工具／成品展示）加一行
 const games = [
+  ['tea', '剛剛好手搖', '杯子會跑，追著倒到紅線就放開'],
+  ['right-turn', '只會右轉', '點一下右轉，吸光灰塵、別撞到貓'],
+  ['balloon', '別吹破', '點一下打一口氣，吹到虛線圈就停手'],
   ['sky-city', '空島小城市', '畫路、蓋房子，讓空島住滿人'],
   ['night-market', '夜市長大中', '一攤雞排長成整條夜市'],
   ['dust', '一粒灰塵', '從灰塵開始，越長越大'],
@@ -55,10 +61,17 @@ const tools = [
   ['matrix', '矩陣乘法', '一步一步看怎麼乘'],
   ['n67', '67 搜尋器', '找 n^6767 裡的 67 個「67」'],
   ['ensis-save-editor', 'Ensis 存檔編輯器', '在瀏覽器裡改 Ensis IDLE 存檔'],
+  ['phone-benchmark', '手機算力測試', '測手機能畫多少面、多少物件'],
+];
+// 成品展示：沒有玩法、純看的作品
+const shows = [
+  ['afternoon-chess', '午後棋局', '西洋棋、彩繪玻璃燈的 3D 靜物，可轉動細看'],
+  ['morning-temple', '晨光宮', '漂浮在雲海上的台灣廟宇 3D 模型'],
 ];
 const card = ([dir, name, info]) => `<a href="/${dir}/"><img src="thumbs/${dir}.jpg" alt="" loading="lazy" width="390" height="390"><div class="t"><b>${name}</b><span>${info}</span></div></a>`;
 document.getElementById('games').innerHTML = games.map(card).join('');
 document.getElementById('tools').innerHTML = tools.map(card).join('');
+document.getElementById('shows').innerHTML = shows.map(card).join('');
 </script>
 </body>
 </html>

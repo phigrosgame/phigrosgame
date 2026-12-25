@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>晨光宮</title>
+<meta name="claude:search" content="一座浮在黃昏雲海上的台式廟宇 3D 模型，可以用手指繞著轉、縮放欣賞。燕尾脊上有剪黏雙龍搶珠，屋頂一片片琉璃瓦，還有石雕龍柱、滿是門釘的紅門、彩繪斗拱、燈籠、天公爐、石獅和老榕樹，天燈慢慢往上飄。不用即時光，角落暗角事先烤好。類似精緻的 3D 小場景、立體模型展示、diorama。">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#e9a985;font:15px/1.4 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(40,10,20,.38) 100%)}
+.gone{display:none!important}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#2c1f2e;font-size:18px;padding:20px;text-align:center}
+#hud{position:fixed;inset:0;pointer-events:none}
+#stats{position:absolute;left:10px;top:10px;background:rgba(30,15,20,.55);border-radius:10px;padding:6px 10px}
+#fps{font-size:24px;font-weight:800;line-height:1;color:#7dffa0}
+#fps::after{content:" fps";font-size:13px;font-weight:600;color:#f3dccf}
+#sline{font-size:12px;color:#f3dccf;margin-top:3px}
+#btns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;align-items:flex-end}
+#btns button{font:inherit;font-size:14px;font-weight:700;color:#fff;background:rgba(30,15,20,.55);border:1px solid rgba(255,230,200,.25);border-radius:22px;min-height:40px;padding:0 14px;cursor:pointer}
+#btns button:focus-visible{outline:2px solid #ffd166}
+#bN{background:#b3241c!important;border-color:#ffd77a!important}
+#bC{background:#e8b54a!important;color:#2a1500!important}
+#hint{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(30,15,20,.66);padding:12px 16px;border-radius:14px;text-align:center;pointer-events:none;width:min(92vw,440px)}
+#hint b{display:block;font-size:22px;margin-bottom:4px;letter-spacing:.1em}
+#toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:#1b998b;padding:8px 14px;border-radius:10px;font-weight:700}
+#repbox{position:fixed;inset:16px;display:flex;flex-direction:column;gap:8px;background:rgba(30,15,20,.95);padding:14px;border-radius:14px}
+#rep{flex:1;width:100%;font:13px/1.45 ui-monospace,monospace;background:#120a0c;color:#fff;border:0;border-radius:8px;padding:10px;-webkit-user-select:text;user-select:text}
+#repx{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:10px;background:#e8b54a;color:#2a1500}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="load">正在載入 3D 引擎…</div>
+<div id="hud" class="gone">
+  <div id="stats"><div id="fps">--</div><div id="sline"></div></div>
+  <div id="btns">
+    <button id="bN">景點：全景</button>
+    <button id="bA">自動旋轉 開</button>
+    <button id="bO">暗角 開</button>
+    <button id="bQ">畫質</button>
+    <button id="bS">數字</button>
+    <button id="bC">複製數據</button>
+  </div>
+</div>
+<div id="hint" class="gone"><b>晨光宮</b>一根手指拖曳繞著轉，兩根手指捏合縮放、拖曳平移。按右上角「景點」可以直接飛到屋脊雙龍、龍柱、神像這些地方近看。</div>
+<div id="toast" class="gone"></div>
+<div id="repbox" class="gone"><textarea id="rep" readonly></textarea><button id="repx">關閉</button></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手機算力測試</title>
+<meta name="claude:search" content="一個測手機 3D 算力的網頁 benchmark。按開始後約一分鐘，逐步加重三角形數、draw call、填充率和貼圖數量，找出掉到 60fps 與 30fps 前的上限，最後整理成一段可複製的文字摘要。畫面是深色底上旋轉的彩色方塊群，不用光影的 unlit 風格。類似 WebGL 跑分、GPU 壓力測試。">
+<style>
+:root{color-scheme:dark;--bg:#0d1320;--ink:#eef2f8;--mut:#9aa7bd;--ac:#ffcf3f;--ok:#5ee08a;--bad:#ff6b5b;--pan:rgba(13,19,32,.88)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:10px;top:10px;right:10px;display:flex;gap:10px;align-items:center;pointer-events:none;font-size:14px}
+#fps{font-size:28px;font-weight:800;color:var(--ac);min-width:4.5ch}
+#stage{flex:1;background:var(--pan);padding:6px 10px;border-radius:8px}
+#bar{height:5px;background:#2a3448;border-radius:3px;margin-top:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,20,.72);overflow:auto}
+.card{background:#141c2c;border-radius:16px;padding:22px;max-width:620px;width:100%;max-height:100%;overflow:auto}
+h1{font-size:32px;line-height:1.1;margin:0 0 10px}
+p{margin:0 0 12px;color:var(--mut)}
+button{font:inherit;font-weight:700;min-height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--ac);color:#1a1400;cursor:pointer}
+button.sec{background:#26324a;color:var(--ink)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+label{display:flex;gap:8px;align-items:center;margin:4px 0 16px;color:var(--ink);min-height:44px}
+input[type=checkbox]{width:22px;height:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.big div{background:#1c263a;border-radius:12px;padding:12px}
+.big b{display:block;font-size:30px;line-height:1.1;color:var(--ac)}
+.big span{font-size:13px;color:var(--mut)}
+pre{background:#0a0f19;border-radius:10px;padding:12px;font-size:13px;white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text;margin:12px 0}
+#msg{color:var(--ok);font-size:14px;min-height:1.5em}
+[hidden]{display:none!important}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden><div id="fps">--</div><div id="stage"><span id="stxt">準備中</span><div id="bar"><i id="bi"></i></div></div></div>
+
+<section class="ov" id="intro">
+ <div class="card">
+  <h1>手機算力測試</h1>
+  <p>大約跑 1 分鐘，會一步一步加重畫面，找出你的手機在 60fps 和 30fps 前能撐住多少三角形、多少 draw call、多少層全螢幕填充、多少張貼圖。跟之後的場景一樣，不用光影。</p>
+  <p>測的時候手機會稍微變熱，請不要切走這個畫面，也最好插著電或電量夠。</p>
+  <label><input type="checkbox" id="lowres"> 用 1x 解析度測（預設用手機原生解析度，最多 3x）</label>
+  <div class="row"><button id="go">開始測試</button></div>
+  <p id="err" style="color:var(--bad);margin-top:12px"></p>
+ </div>
+</section>
+
+<section class="ov" id="res" hidden>
+ <div class="card">
+  <h1>測完了</h1>
+  <p>把下面那段文字整段複製，貼回給我就好。</p>
+  <div class="big" id="bign"></div>
+  <div class="row"><button id="copy">複製結果</button><button class="sec" id="again">再測一次</button></div>
+  <div id="msg"></div>
+  <pre id="sum"></pre>
+ </div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+{
+const $=id=>document.getElementById(id);
+const canvas=$('c');
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+}catch(e){
+  $('err').textContent='這個瀏覽器開不了 WebGL：'+e.message;
+  $('go').disabled=true;
+}
+const DPR=Math.min(window.devicePixelRatio||1,3);
+let pr=DPR;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0d1320);
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,1000);
+const oScene=new THREE.Scene();
+const oCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+let useOrtho=false;
+function resize(){
+  if(!renderer)return;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth,innerHeight,false);
+  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+}
+addEventListener('resize',resize);
+resize();
+
+let lost=false;
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;});
+
+// ---------- device info ----------
+function info(){
+  const gl=renderer.getContext();
+  const d=gl.getExtension('WEBGL_debug_renderer_info');
+  const g=k=>{try{return gl.getParameter(k)}catch(e){return '?'}};
+  return {
+    ua:navigator.userAgent,
+    gpu:d?g(d.UNMASKED_RENDERER_WEBGL):g(gl.RENDERER),
+    vendor:d?g(d.UNMASKED_VENDOR_WEBGL):g(gl.VENDOR),
+    webgl2:renderer.capabilities.isWebGL2,
+    maxTex:g(gl.MAX_TEXTURE_SIZE),
+    css:`${screen.width}x${screen.height}`,
+    view:`${innerWidth}x${innerHeight}`,
+    dpr:window.devicePixelRatio||1,
+    mem:navigator.deviceMemory?navigator.deviceMemory+' GB':'瀏覽器不提供',
+    cores:navigator.hardwareConcurrency||'?'
+  };
+}
+
+// ---------- frame loop ----------
+let onFrame=null,last=performance.now(),acc=0,cnt=0,spin=0;
+function loop(t){
+  const dt=t-last;last=t;
+  spin+=Math.min(dt,50)*0.00012;
+  if(cam.userData.still)cam.position.set(0,0,cam.userData.r);
+  else cam.position.set(Math.sin(spin)*cam.userData.r,cam.userData.h,Math.cos(spin)*cam.userData.r);
+  cam.lookAt(0,0,0);
+  if(renderer&&!lost)renderer.render(useOrtho?oScene:scene,useOrtho?oCam:cam);
+  if(onFrame)onFrame(dt);
+  acc+=dt;cnt++;
+  if(acc>400){$('fps').textContent=Math.round(cnt*1000/acc);acc=0;cnt=0;}
+  requestAnimationFrame(loop);
+}
+cam.userData={r:70,h:22};
+requestAnimationFrame(loop);
+
+function measure(warm=600,dur=1600){
+  return new Promise(res=>{
+    let t0=performance.now(),arr=[],started=false,ms0=0;
+    onFrame=dt=>{
+      const now=performance.now();
+      if(lost){onFrame=null;res({fps:0,p90:0,lost:true});return;}
+      if(!started){if(now-t0>=warm||dt>1500){started=true;ms0=now;}return;}
+      arr.push(dt);
+      const el=now-ms0;
+      if((el>=dur&&arr.length>=3)||el>8000){
+        onFrame=null;
+        const s=[...arr].sort((a,b)=>a-b);
+        const mean=arr.reduce((a,b)=>a+b,0)/arr.length;
+        res({fps:1000/mean,p90:s[Math.floor(s.length*0.9)]||s[s.length-1]});
+      }
+    };
+  });
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let total=1,done=0;
+function stage(txt){$('stxt').textContent=txt;$('bi').style.width=(done/total*100).toFixed(0)+'%';}
+
+// face tint so shapes read without lighting
+const TINT=[0.82,0.82,1.0,0.6,0.92,0.72];
+function boxChunk(n,spread,size){
+  const pos=new Float32Array(n*24*3),col=new Float32Array(n*24*3),idx=new Uint32Array(n*36);
+  const P=[[1,1,1],[1,-1,1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,-1],[-1,-1,1],[-1,1,1],
+           [-1,1,-1],[-1,1,1],[1,1,1],[1,1,-1],[-1,-1,1],[-1,-1,-1],[1,-1,-1],[1,-1,1],
+           [-1,1,1],[-1,-1,1],[1,-1,1],[1,1,1],[1,1,-1],[1,-1,-1],[-1,-1,-1],[-1,1,-1]];
+  const c=new THREE.Color();
+  let v=0,k=0;
+  for(let i=0;i<n;i++){
+    const x=(Math.random()-.5)*spread,y=(Math.random()-.5)*spread,z=(Math.random()-.5)*spread;
+    const s=size*(0.6+Math.random()*0.8);
+    c.setHSL(Math.random(),0.65,0.55);
+    for(let f=0;f<6;f++){
+      const base=v;
+      for(let q=0;q<4;q++){
+        const p=P[f*4+q];
+        pos[v*3]=x+p[0]*s;pos[v*3+1]=y+p[1]*s;pos[v*3+2]=z+p[2]*s;
+        col[v*3]=c.r*TINT[f];col[v*3+1]=c.g*TINT[f];col[v*3+2]=c.b*TINT[f];
+        v++;
+      }
+      idx[k++]=base;idx[k++]=base+1;idx[k++]=base+2;idx[k++]=base;idx[k++]=base+2;idx[k++]=base+3;
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setIndex(new THREE.BufferAttribute(idx,1));
+  return g;
+}
+function clear(sc){
+  for(const o of [...sc.children]){
+    sc.remove(o);
+    o.geometry?.dispose?.();
+    const m=o.material;
+    if(m){(Array.isArray(m)?m:[m]).forEach(x=>{x.map?.dispose?.();x.dispose();});}
+  }
+}
+const fmtW=n=>n>=10000?Math.round(n/10000)+' 萬':String(n);
+
+// ---------- tests ----------
+async function baseline(){
+  stage('空場景：量螢幕更新率');
+  const r=await measure(800,2000);done++;
+  return r.fps;
+}
+
+async function trisTest(smooth){
+  const CH=100000/12|0; // boxes per 100k-tri chunk
+  const geo=boxChunk(CH,12,0.18);
+  const mat=new THREE.MeshBasicMaterial({vertexColors:true});
+  const steps=[1,2,4,8,16,24,32,48,64];
+  const out=[];
+  cam.userData={r:70,h:22};
+  const grid=[];
+  for(let x=0;x<4;x++)for(let y=0;y<4;y++)for(let z=0;z<4;z++)grid.push([(x-1.5)*14,(y-1.5)*14,(z-1.5)*14]);
+  grid.sort(()=>Math.random()-.5);
+  let have=0;
+  for(const s of steps){
+    while(have<s){const m=new THREE.Mesh(geo,mat);m.position.set(...grid[have]);m.frustumCulled=false;scene.add(m);have++;}
+    stage(`三角形：${fmtW(s*CH*12)}`);
+    const r=await measure();done++;
+    out.push([s*CH*12,r.fps,r.p90]);
+    if(r.lost||r.fps<25)break;
+  }
+  done=10;
+  for(const o of [...scene.children])scene.remove(o);
+  geo.dispose();mat.dispose();
+  return out;
+}
+
+async function callTest(){
+  const geo=new THREE.BoxGeometry(0.8,0.8,0.8);
+  const mats=[];for(let i=0;i<8;i++)mats.push(new THREE.MeshBasicMaterial({color:new THREE.Color().setHSL(i/8,.7,.55)}));
+  const steps=[100,250,500,1000,2000,4000,8000,16000];
+  const out=[];let have=0;
+  cam.userData={r:60,h:15};
+  for(const s of steps){
+    while(have<s){
+      const m=new THREE.Mesh(geo,mats[have%8]);
+      const u=Math.random()*2-1,a=Math.random()*Math.PI*2,rr=8+Math.random()*20;
+      m.position.set(Math.sqrt(1-u*u)*Math.cos(a)*rr,u*rr,Math.sqrt(1-u*u)*Math.sin(a)*rr);
+      m.rotation.set(Math.random()*3,Math.random()*3,0);
+      m.updateMatrix();m.matrixAutoUpdate=false;m.frustumCulled=false;
+      scene.add(m);have++;
+    }
+    stage(`Draw call：${s} 個物件`);
+    const r=await measure();done++;
+    out.push([s,r.fps,r.p90]);
+    if(r.lost||r.fps<25)break;
+  }
+  done=18;
+  for(const o of [...scene.children])scene.remove(o);
+  geo.dispose();mats.forEach(m=>m.dispose());
+  return out;
+}
+
+function noiseTex(seed){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;
+  const x=cv.getContext('2d');
+  x.fillStyle=`hsl(${seed*47%360} 60% 50%)`;x.fillRect(0,0,256,256);
+  for(let i=0;i<120;i++){x.fillStyle=`hsl(${(seed*47+i*13)%360} 70% ${30+i%40}%)`;x.fillRect(Math.random()*256,Math.random()*256,8+Math.random()*40,8+Math.random()*40);}
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+
+async function fillTest(){
+  useOrtho=true;
+  const tex=noiseTex(3);
+  const geo=new THREE.PlaneGeometry(2,2);
+  const steps=[1,2,4,8,12,16,24,32,48,64];
+  const out=[];let have=0;
+  for(const s of steps){
+    while(have<s){
+      const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.12,depthTest:false,depthWrite:false}));
+      m.renderOrder=have;oScene.add(m);have++;
+    }
+    stage(`填充率：全螢幕 ${s} 層`);
+    const r=await measure();done++;
+    out.push([s,r.fps,r.p90]);
+    if(r.lost||r.fps<25)break;
+  }
+  done=28;
+  for(const o of [...oScene.children]){oScene.remove(o);o.material.dispose();}
+  geo.dispose();tex.dispose();
+  useOrtho=false;
+  return out;
+}
+
+async function texTest(){
+  const cv=document.createElement('canvas');cv.width=cv.height=512;
+  const x=cv.getContext('2d');
+  const geo=new THREE.PlaneGeometry(1.6,1.6);
+  const steps=[16,32,64,128,192,256];
+  const out=[];let have=0;
+  cam.userData={r:26,h:0,still:true};
+  for(const s of steps){
+    stage(`貼圖：上傳到 ${s} 張 512×512`);
+    while(have<s){
+      x.fillStyle=`hsl(${have*37%360} 65% 50%)`;x.fillRect(0,0,512,512);
+      for(let i=0;i<40;i++){x.fillStyle=`hsl(${(have*37+i*29)%360} 70% ${25+i}%)`;x.fillRect(Math.random()*512,Math.random()*512,20+Math.random()*90,20+Math.random()*90);}
+      x.fillStyle='#fff';x.font='bold 120px sans-serif';x.fillText(String(have),40,300);
+      const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
+      renderer.initTexture(t);
+      const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t}));
+      const col=16,row=Math.floor(have/col);
+      m.position.set(((have%col)-7.5)*1.75,(row-7.5)*1.75,0);
+      m.frustumCulled=false;scene.add(m);have++;
+      if(have%16===0)await sleep(0);
+      if(lost)break;
+    }
+    const r=await measure();done++;
+    out.push([s,r.fps,r.p90]);
+    if(r.lost||lost||r.fps<25)break;
+  }
+  done=total;
+  clear(scene);
+  geo.dispose();
+  return out;
+}
+
+function pick(arr,thr){let v=null;for(const [n,f] of arr){if(f>=thr)v=n;else break;}return v;}
+
+async function run(){
+  $('intro').hidden=true;$('res').hidden=true;$('hud').hidden=false;
+  lost=false;
+  pr=$('lowres').checked?1:DPR;resize();
+  total=1+9+8+10+6;done=0;
+  const inf=info();
+  const t0=performance.now();
+  const base=await baseline();
+  const smooth=Math.min(55,base*0.9);
+  const T=await trisTest();
+  const D=lost?[]:await callTest();
+  const F=lost?[]:await fillTest();
+  const X=lost?[]:await texTest();
+  const secs=((performance.now()-t0)/1000).toFixed(0);
+  stage('完成');
+  const px=Math.round(innerWidth*pr)*Math.round(innerHeight*pr);
+  const tS=pick(T,smooth),t30=pick(T,30),dS=pick(D,smooth),d30=pick(D,30),fS=pick(F,smooth),f30=pick(F,30),xS=pick(X,smooth);
+  const show=(v,f,arr)=>v==null?'不到最低一階':f(v)+(v===arr[arr.length-1]?.[0]&&arr[arr.length-1][1]>=30?'（最高一階也沒掉）':'');
+  const line=(arr,f)=>arr.map(([n,fp,p])=>`${f(n)}:${fp.toFixed(0)}fps/p90 ${p.toFixed(0)}ms`).join('，');
+  const sum=[
+`手機算力測試 v2（${new Date().toLocaleString('zh-TW')}，跑了 ${secs} 秒）`,
+`裝置：${inf.ua}`,
+`GPU：${inf.gpu}（${inf.vendor}），WebGL${inf.webgl2?'2':'1'}，最大貼圖 ${inf.maxTex}`,
+`螢幕：${inf.css} CSS，視窗 ${inf.view}，devicePixelRatio ${inf.dpr}，本次測試用 ${pr}x，繪圖解析度 ${Math.round(innerWidth*pr)}x${Math.round(innerHeight*pr)}（${(px/1e6).toFixed(2)} MP）`,
+`記憶體：${inf.mem}，CPU 核心 ${inf.cores}`,
+`空場景更新率：${base.toFixed(0)} fps（流暢門檻取 ${smooth.toFixed(0)} fps）`,
+`三角形（合併成少數 mesh、unlit）：流暢上限 ${show(tS,fmtW,T)}，30fps 上限 ${show(t30,fmtW,T)}`,
+`  每階：${line(T,fmtW)}`,
+`Draw call（每個物件一次）：流暢上限 ${show(dS,String,D)}，30fps 上限 ${show(d30,String,D)}`,
+`  每階：${line(D,String)}`,
+`填充率（全螢幕半透明貼圖層）：流暢上限 ${show(fS,n=>n+' 層',F)}，30fps 上限 ${show(f30,n=>n+' 層',F)}`,
+`  每階：${line(F,n=>n+'層')}`,
+`貼圖（512×512，同時顯示）：流暢上限 ${show(xS,n=>n+' 張',X)}`,
+`  每階：${line(X,n=>n+'張')}`,
+lost?'⚠ 測到一半 WebGL 被瀏覽器收回（多半是記憶體不夠），停在上面最後一階。':''
+].filter(Boolean).join('\n');
+  $('sum').textContent=sum;
+  const big=[
+    [tS==null?'—':fmtW(tS),'流暢時的三角形上限'],
+    [dS==null?'—':String(dS),'流暢時的 draw call 上限'],
+    [fS==null?'—':fS+' 層','流暢時的全螢幕填充層數'],
+    [base.toFixed(0)+' fps','螢幕更新率'],
+  ];
+  $('bign').innerHTML=big.map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+  $('hud').hidden=true;$('res').hidden=false;$('msg').textContent='';
+}
+
+$('go').addEventListener('click',()=>{if(renderer)run().catch(e=>{$('hud').hidden=true;$('intro').hidden=false;$('err').textContent='測試出錯：'+e.message;});});
+$('again').addEventListener('click',()=>{$('res').hidden=true;$('intro').hidden=false;});
+$('copy').addEventListener('click',async()=>{
+  const txt=$('sum').textContent;
+  try{await navigator.clipboard.writeText(txt);$('msg').textContent='已複製，貼回給我就好。';}
+  catch(e){
+    const r=document.createRange();r.selectNodeContents($('sum'));
+    const s=getSelection();s.removeAllRanges();s.addRange(r);
+    $('msg').textContent='這裡不能自動複製，已幫你選起來了，請長按「拷貝」。';
+  }
+});
+}
+</script>
+</body>
+</html>
