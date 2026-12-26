@@ -84,17 +84,20 @@ const items = [
   { key: 'orange', file: 'MandarinOrange.glb', pos: [-0.44, 0, 0.42], rotY: 0.7, rotX: Math.PI / 2, fit: 0.11 },
   { key: 'vase', file: 'GlassVaseFlowers.glb', pos: [0.22, 0, -0.5], rotY: 0.3 },
 ];
+const SIZES = {"ABeautifulGame.glb": 8338016, "DiffuseTransmissionTeacup.glb": 378068, "GlassVaseFlowers.glb": 200760, "IridescentDishWithOlives.glb": 514336, "MandarinOrange.glb": 688612, "StainedGlassLamp.glb": 3991580};
 const progress = {};
+for (const it of items) progress[it.key] = [0, SIZES[it.file] || 1];
 function setProgress() {
   let l = 0, t = 0;
   for (const k in progress) { l += progress[k][0]; t += progress[k][1]; }
   const p = t ? l / t : 0;
+  if (!$('bar')) return;
   $('bar').firstChild.style.width = (p * 100).toFixed(1) + '%';
   $('lt').textContent = '載入模型中… ' + (l / 1048576).toFixed(1) + ' / ' + (t / 1048576).toFixed(1) + ' MB';
 }
 function loadModel(it) {
   return new Promise((res, rej) => loader.load('./models/' + it.file, g => res(g), e => {
-    if (e.total) { progress[it.key] = [e.loaded, e.total]; setProgress(); }
+    progress[it.key][0] = Math.min(e.loaded, progress[it.key][1]); setProgress();
   }, rej));
 }
 const root = new THREE.Group(); scene.add(root);
@@ -267,7 +270,7 @@ ${lines.join('\n') || '（還不到 2 秒）'}
 三角形：${i.render.triangles.toLocaleString()}　draw calls：${i.render.calls}
 貼圖：${i.memory.textures}　幾何：${i.memory.geometries}
 環境：${envs[envIdx].name}　背景：${bgs[bgIdx].name}
-載入：模型 ${loadInfo.models || '-'} ms，環境 ${loadInfo.env || '-'} ms，首幀 ${loadInfo.first || '-'} ms
+載入：棋盤 ${loadInfo.chess || '-'} ms，全部模型 ${loadInfo.models || '-'} ms，環境 ${loadInfo.env || '-'} ms，首幀 ${loadInfo.first || '-'} ms
 UA：${navigator.userAgent}`;
 }
 $('bCopy').onclick = async () => {
@@ -288,15 +291,19 @@ let ready = false;
   try {
     const tE = performance.now();
     const envP = loadEnv(0).then(t => { loadInfo.env = Math.round(performance.now() - tE); return t; });
-    const gl = await Promise.all(items.map(loadModel));
-    loadInfo.models = Math.round(performance.now() - T0);
-    items.forEach((it, i) => place(it, gl[i]));
-    bakeContactShadow();
+    const restP = items.slice(1).map(it => loadModel(it).then(g => ({ it, g })));
+    const first = await loadModel(items[0]);
+    progress[items[0].key][0] = progress[items[0].key][1];
+    place(items[0], first);
+    loadInfo.chess = Math.round(performance.now() - T0);
     scene.environment = await envP;
-    renderer.compile(scene, camera);
     ready = true;
     loadInfo.first = Math.round(performance.now() - T0);
     $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
+    $('lt').textContent = '';
+    await Promise.all(restP.map(pr => pr.then(({ it, g }) => { place(it, g); })));
+    loadInfo.models = Math.round(performance.now() - T0);
+    bakeContactShadow();
     window.__ready = true;
   } catch (e) {
     $('lt').textContent = '載入失敗：' + (e && e.message || e);

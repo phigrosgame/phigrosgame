@@ -67,6 +67,11 @@ const tools = [
 const shows = [
   ['afternoon-chess', '午後棋局', '西洋棋、彩繪玻璃燈的 3D 靜物，可轉動細看'],
   ['morning-temple', '晨光宮', '漂浮在雲海上的台灣廟宇 3D 模型'],
+  ['kyoto-detail', '京都細節版街區', '每間房子都能走進去，店裡有人在忙'],
+  ['red-brick-street', '紅磚老街', '紐約紅磚公寓和倉庫的街道，可以走動'],
+  ['kyoto-lane', '京都石疊小巷', '町家、暖簾、燈籠，盡頭是五重塔'],
+  ['tuscany-street', '托斯卡尼石板街', '石板路、陽台、曬衣繩，走到廣場和鐘樓'],
+  ['taiwan-arcade', '台灣騎樓街', '透天厝、招牌、亂停的機車'],
 ];
 const card = ([dir, name, info]) => `<a href="/${dir}/"><img src="thumbs/${dir}.jpg" alt="" loading="lazy" width="390" height="390"><div class="t"><b>${name}</b><span>${info}</span></div></a>`;
 document.getElementById('games').innerHTML = games.map(card).join('');
