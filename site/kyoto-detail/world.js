@@ -18,7 +18,7 @@ function slopeAt(x, z, ax) { const e = 0.25; return ax === 'z' ? Math.atan2(H(x,
 export function pavingChunks() {
   const chunks = [];
   for (const s of STREETS) {
-    if (s.shrine || s.top || s.park) continue;
+    if (s.shrine || s.top || s.park || s.custom || s.stairs || s.riverbed || s.poly) continue;
     const ax = s.plaza ? 'z' : (s.x1 - s.x0 > s.z1 - s.z0 ? 'x' : 'z');
     const L0 = ax === 'x' ? s.x0 : s.z0, L1 = ax === 'x' ? s.x1 : s.z1;
     const step = 18;
@@ -252,11 +252,11 @@ function plaza(lv) {
   raisedLetters(S, at(new THREE.Matrix4(), 5, 0.85, 30.68, 0, Math.PI, 0), '花見小路', { font: 'serif', size: 0.16, vertical: true, mat: 'blackLacquer', depth: 0.008 });
   return S;
 }
-function bench(S, M) {
+export function bench(S, M) {
   for (const sx of [-0.7, 0.7]) { S.g('stone').cbox(at(M, sx, 0.2, 0), 0.12, 0.4, 0.42, 0.02); }
   for (let k = -2; k <= 2; k++) S.g('cedar').cbox(at(M, 0, 0.43, k * 0.085), 1.7, 0.04, 0.075, 0.008);
 }
-function stoneLantern(S, M) { // 石灯籠: base, pillar, fire box, umbrella roof, jewel
+export function stoneLantern(S, M) { // 石灯籠: base, pillar, fire box, umbrella roof, jewel
   S.g('stone').cbox(at(M, 0, 0.1, 0), 0.6, 0.2, 0.6, 0.04);
   S.g('stone').cyl(at(M, 0, 0.75, 0), 0.12, 0.12, 1.1, 10);
   S.g('stone').cbox(at(M, 0, 1.38, 0), 0.5, 0.16, 0.5, 0.03);
@@ -312,7 +312,7 @@ function shrine(lv) {
   return S;
 }
 // roof with a slight curve (反り) on both slopes, real pan tiles, gables with barge boards
-function roofCurved(S, F, w, d, yEave, rise, st) {
+export function roofCurved(S, F, w, d, yEave, rise, st) {
   const nZ = 12;
   for (const side of [1, -1]) {
     let prev = null;
@@ -423,7 +423,7 @@ export function groundAndTown(footprints, keep) {
     g.computeVertexNormals(); S.g('ground').add(new THREE.Matrix4(), g); g.dispose();
   }
   // background houses: coarse masses with roofs, wherever nothing else is
-  const reserved = [...STREETS.map(s => ({ x0: s.x0 - 0.8, x1: s.x1 + 0.8, z0: s.z0 - 0.8, z1: s.z1 + 0.8 })), ...footprints, { x0: -80, x1: 110, z0: CANAL.z0 - 1.2, z1: CANAL.z1 + 1.2 }, { x0: 43, x1: 53, z0: -126, z1: -108 }, ...PLANT_RESERVED];
+  const reserved = [...STREETS.filter(s => !s.west).map(s => ({ x0: s.x0 - 0.8, x1: s.x1 + 0.8, z0: s.z0 - 0.8, z1: s.z1 + 0.8 })), ...footprints, { x0: -80, x1: 110, z0: CANAL.z0 - 1.2, z1: CANAL.z1 + 1.2 }, { x0: 43, x1: 53, z0: -126, z1: -108 }, ...PLANT_RESERVED];
   const hit = r => reserved.some(q => r.x0 < q.x1 && r.x1 > q.x0 && r.z0 < q.z1 && r.z1 > q.z0);
   let count = 0; const cands = [];
   for (let z = -162; z < 118; z += 10.5) for (let x = -92; x < 106;) {
@@ -432,7 +432,7 @@ export function groundAndTown(footprints, keep) {
     if (!hit(r)) {
       const y = Math.min(Hg(x, z), Hg(x + w, z + d)); const top = rr(4.4, 6.4); const rise = d / 2 * 0.45;
       cands.push({ x0: x, x1: x + w, z0: z, z1: z + d, y, top, rise });
-      if (keep && !keep.has(cands.length - 1)) { x += w + (chance(0.15) ? rr(1, 3) : 0.05); continue; }
+      if ((keep && !keep.has(cands.length - 1)) || x < -85) { x += w + (chance(0.15) ? rr(1, 3) : 0.05); continue; } // west of x -85 is the new district now
       S.g('plaster').box(at(new THREE.Matrix4(), x + w / 2, y + top / 2 - 0.3, z + d / 2), w - 0.1, top + 0.6, d - 0.2);
       const a = Math.atan2(rise, d / 2 + 0.6), len = Math.hypot(rise, d / 2 + 0.6);
       for (const sd of [1, -1]) S.g('roofslab').box(at(new THREE.Matrix4(), x + w / 2, y + top + rise / 2 - 0.1, z + d / 2 + sd * (d / 4 + 0.3), sd * a, 0, 0), w + 0.3, 0.1, len);

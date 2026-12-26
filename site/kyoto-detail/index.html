@@ -28,6 +28,21 @@ canvas{display:block;touch-action:none}
 #joy{position:fixed;left:24px;bottom:70px;width:110px;height:110px;border-radius:50%;background:#fff2;border:2px solid #fff6;z-index:4;touch-action:none}
 #joy i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fffa}
 #hint{position:fixed;left:50%;transform:translateX(-50%);top:46%;color:#fff;font-size:14px;text-shadow:0 1px 4px #000;z-index:4;pointer-events:none;transition:opacity 1s;text-align:center}
+#bubble{position:fixed;display:none;transform:translate(-50%,-100%);background:rgba(255,253,245,.95);color:#2a1f18;padding:8px 12px;border-radius:12px;font:14px/1.45 JDSans,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);z-index:6;pointer-events:none;max-width:240px;text-align:center}
+#bubble:after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:rgba(255,253,245,.95);border-bottom:0}
+#bAct{position:fixed;right:18px;bottom:150px;display:none;z-index:6;padding:12px 18px;border-radius:24px;border:0;background:rgba(255,250,238,.92);color:#2a1f18;font:16px JDSans,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#ticket{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-3deg);display:none;z-index:7;background:#f7f1de;color:#3a2316;border:2px dashed #a3241b;padding:14px 26px;font:15px JDSans,sans-serif;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#ticket b{display:block;font-size:22px;margin:6px 0;color:#a3241b}#ticket small{display:block;opacity:.7}
+#mini{position:fixed;right:12px;top:12px;width:140px;height:140px;border-radius:50%;border:3px solid rgba(255,250,238,.9);z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
+#quest{position:fixed;right:12px;top:160px;z-index:5;background:rgba(255,250,238,.88);color:#2a1f18;padding:4px 10px;border-radius:12px;font:13px JDSans,sans-serif}
+#bigmap{position:fixed;inset:0;display:none;z-index:9;background:rgba(20,16,12,.88)}#bigmap canvas{position:absolute;left:2vw;top:2vh;height:96vh;max-width:70vw;aspect-ratio:1;background:#d9d2bf;border-radius:8px}
+#shoplist{position:absolute;right:2vw;top:2vh;bottom:9vh;width:24vw;min-width:200px;overflow:auto;background:rgba(255,250,238,.95);border-radius:8px;padding:10px;font:14px JDSans,sans-serif;color:#2a1f18}#shoplist div{padding:6px 4px;border-bottom:1px solid #e3dccb;cursor:pointer}#shoplist i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}#shoplist small{float:right;opacity:.6}
+#bigClose{position:absolute;right:2vw;bottom:2vh;padding:10px 22px;border-radius:20px;border:0;font:15px JDSans,sans-serif}
+#stampPop{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);display:none;z-index:8;background:#f7f1de;color:#3a2316;padding:16px 30px;border-radius:12px;text-align:center;font:16px JDSans,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4)}#stampPop .seal{width:64px;height:64px;margin:0 auto 8px;border:4px solid #c0392b;border-radius:50%;color:#c0392b;font:bold 26px/56px JDSerif,serif;transform:rotate(-8deg)}#stampPop small{display:block;opacity:.7}
+#photobar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:10px;align-items:center;z-index:9;background:rgba(255,250,238,.92);padding:8px 14px;border-radius:24px;font:14px JDSans,sans-serif;color:#2a1f18}#photobar button,#photobar select{padding:6px 12px;border-radius:16px;border:1px solid #bba;background:#fff;font:14px JDSans,sans-serif}
+body.photo #ui,body.photo #spotWrap,body.photo #stats,body.photo #joy,body.photo #hint,body.photo #mini,body.photo #quest,body.photo #bAct{display:none!important}
+#tourCap{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;z-index:7;background:rgba(20,16,12,.72);color:#fff;padding:8px 16px;border-radius:16px;font:16px JDSans,sans-serif;max-width:80vw;text-align:center}
+@media (max-width:700px){#ui{left:auto;max-width:62vw}#bStat,#bCopy{display:none}#mini{top:92px;width:104px;height:104px}#quest{top:202px;font-size:12px}#bAct{bottom:auto;top:240px}#tourCap{top:64px;font-size:14px}#stats{display:none}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -41,12 +56,20 @@ canvas{display:block;touch-action:none}
 <div id="stream"></div>
 <div id="panel"></div>
 <div id="joy"><i></i></div>
-<div id="hint">左下搖桿走路，右邊拖曳轉頭<br>上面的景點列可以左右滑<br>電腦可用 WASD 和滑鼠</div>
+<div id="hint">左下搖桿走路，右邊拖曳轉頭<br>點一下附近的人可以跟他說話<br>靠近椅子、售票機會出現按鈕（電腦按 E）<br>上面的景點列可以左右滑<br>電腦可用 WASD 和滑鼠</div>
+<div id="photobar"><label>鏡頭<input id="phFov" type="range" min="20" max="90" value="62"></label><label>傾斜<input id="phRoll" type="range" min="-30" max="30" value="0"></label><select id="phFilter"><option value="none">原色</option><option value="sepia(.35) contrast(1.05) saturate(1.1)">底片</option><option value="grayscale(1) contrast(1.1)">黑白</option><option value="saturate(1.25) hue-rotate(-8deg) brightness(1.05)">暖色</option><option value="saturate(.8) hue-rotate(12deg) brightness(1.08)">清淡</option></select><button id="phShot">拍下</button><button id="phExit">離開</button></div>
 <div id="ui">
 <button id="bFly">走路</button>
 <button id="bRes">解析度</button>
 <button id="bStat" class="on">數據</button>
 <button id="bCopy">複製報告</button>
+<button id="bTime">時間：中午</button>
+<button id="bWeather">晴天</button>
+<button id="bSeason">季節：秋</button>
+<button id="bFest">祭典</button>
+<button id="bTour" class="on">自動導覽</button>
+<button id="bSpeed">速度 1x</button>
+<button id="bPhoto">拍照</button>
 <button id="bCred">關於</button>
 </div>
 <script type="module" src="./main.js"></script>

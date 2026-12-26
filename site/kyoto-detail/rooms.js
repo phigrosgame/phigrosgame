@@ -4,6 +4,7 @@
 import { THREE, at, rr, rnd, chance, pick, setSeed } from './core.js';
 import { carvedBoard } from './signs.js';
 import { decal, T as WT } from './wear.js';
+import { goodsFor, konbiniItem, chopsticks, teacup, chawan, teapot, sakeBottle, plate, hangingNoren } from './goods.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export function roleOf(p, st) {
@@ -22,6 +23,16 @@ function person(S, F, x, y, z, dir, clip, outfit) {
   (S.people || (S.people = [])).push({ pos, yaw: Math.atan2(f.x, f.z), clip, outfit });
 }
 export { person as personSlot };
+// something you can use: kind 'seat' (sit down, facing dir), 'ticket' (buy a meal ticket), 'bell' ...
+export function act(S, F, x, y, z, kind, dir = 0, extra) {
+  const pos = V(x, y, z).applyMatrix4(F), f = V(Math.sin(dir), 0, Math.cos(dir)).transformDirection(F);
+  (S.acts || (S.acts = [])).push(Object.assign({ kind, pos, yaw: Math.atan2(-f.x, -f.z) }, extra));
+}
+// someone walking between local points (x, z) at height y, stopping a while at each end doing the idle clip
+function walker(S, F, pts, y, outfit, idle, pause = 4) {
+  const path = pts.map(([x, z]) => V(x, y, z).applyMatrix4(F));
+  (S.people || (S.people = [])).push({ pos: path[0].clone(), yaw: 0, clip: 'Walk_Loop', outfit, path, idle, pause, speed: 0.8 });
+}
 function bowl(S, key, M, r = 0.08) { const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(new THREE.Vector2(r * (0.45 + 0.55 * Math.sin(t * Math.PI / 2)), r * 0.8 * t)); } S.g(key).add(M, new THREE.LatheGeometry(pts, 14)); }
 function chabudai(S, F, x, y, z, r = 0.45) { S.g('dark').cyl(at(F, x, y + 0.32, z), r, r, 0.035, 24); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.78; S.g('dark').cbox(at(F, x + Math.cos(a) * r * 0.6, y + 0.15, z + Math.sin(a) * r * 0.6), 0.04, 0.3, 0.04, 0.006); } }
 function zabuton(S, F, x, y, z, c) { S.g(c).cbox(at(F, x, y + 0.04, z), 0.55, 0.08, 0.6, 0.03); }
@@ -99,7 +110,7 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
     // front room: low table with tea, cushions, TV, chest of drawers; back room behind sliding panels: altar, futons, kotatsu
     fusuma(S, F, big[0] + 0.05, big[1] - 0.05, -2.0, ry + 0.03, ry + 1.8, bx + 0.2);
     chabudai(S, F, bx, ry + 0.03, -3.2); teaSet(S, F, bx, ry + 0.38, -3.2);
-    zabuton(S, F, bx, ry + 0.03, -2.55, 'cloth1'); zabuton(S, F, bx, ry + 0.03, -3.85, 'cloth2');
+    zabuton(S, F, bx, ry + 0.03, -2.55, 'cloth1'); zabuton(S, F, bx, ry + 0.03, -3.85, 'cloth2'); act(S, F, bx, ry + 0.11, -3.85, 'seat', 0, { eye: 0.85 });
     S.g('blackLacquer').cbox(at(F, big[1] - 0.35, ry + 0.25, -3.2), 0.5, 0.5, 0.9, 0.01); S.g('blackLacquer').cbox(at(F, big[1] - 0.4, ry + 0.75, -3.2, 0, -Math.PI / 2, 0), 0.9, 0.5, 0.06, 0.01); // TV on a stand
     S.g(st.wood).cbox(at(F, big[0] + 0.3, ry + 0.55, -4.6), 0.45, 1.1, 0.9, 0.01); for (let k = 0; k < 4; k++) S.g('brass').cyl(at(F, big[0] + 0.53, ry + 0.2 + k * 0.25, -4.6, 0, 0, Math.PI / 2), 0.02, 0.02, 0.01, 8);
     S.g('blackLacquer').cbox(at(F, big[1] - 0.35, ry + 0.6, -D + 0.6), 0.5, 1.2, 0.8, 0.01); S.g('gold').cbox(at(F, big[1] - 0.58, ry + 0.75, -D + 0.6), 0.02, 0.5, 0.5, 0.005); // butsudan
@@ -107,6 +118,7 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
     person(S, F, bx, ry + 0.03, -2.55, Math.PI, 'GroundSit_Idle_Loop', 'kimono');
     if (chance(0.7)) person(S, F, (e0 + e1) / 2, fl, -D + 0.75, Math.PI, 'Bandage_Loop', 'casual');
     if (chance(0.4)) person(S, F, e0 + 0.35, fl, -3.4, -Math.PI / 2, 'Farm_Watering', 'casual');
+    if (chance(0.6)) walker(S, F, [[(e0 + e1) / 2, -1.9], [(e0 + e1) / 2, -D + 1.6]], fl, chance(0.5) ? 'kimono' : 'casual', chance(0.5) ? 'Idle_LookAround_Loop' : 'Interact', 5);
   } else if (food) {
     // L-shaped counter along the big side, stools, kitchen behind, menu slats, sake bottles
     const cxa = big[0] + 0.4, cxb = big[1] - 0.15, cz = -2.4;
@@ -116,7 +128,8 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
     for (let k = 0; k < 3; k++) { const x = cxa + 0.4 + k * 0.6; S.g('steel').cyl(at(F, x, fl + 1.05, cz - 1.0), 0.16, 0.16, 0.25, 14, true); }
     const nS = Math.max(2, Math.floor((cxb - cxa) / 0.6));
     for (let k = 0; k < nS; k++) { const x = cxa + 0.3 + k * (cxb - cxa - 0.6) / Math.max(1, nS - 1); S.g('steel').cyl(at(F, x, fl + 0.33, cz + 0.62), 0.025, 0.025, 0.66, 8); S.g(st.wood).cyl(at(F, x, fl + 0.68, cz + 0.62), 0.17, 0.17, 0.06, 14); if (k % 2 === 0) { bowl(S, 'blackLacquer', at(F, x, fl + 1.045, cz + 0.2), 0.1); person(S, F, x, fl + 0.28, cz + 0.66, Math.PI, chance(0.6) ? 'Sitting_Idle_Loop' : 'Sitting_Talking_Loop', 'casual'); } }
-    for (let x = cxa; x < cxb; x += 0.16) S.g(pick(['blackLacquer', 'greenP', 'white', 'cloth4'])).cyl(at(F, x, fl + 1.28, cz - 1.4), 0.035, 0.035, 0.3, 8); // bottles
+    for (let x = cxa + 0.06; x < cxb - 0.06; x += 0.14) sakeBottle(S, F, x, fl + 1.135, cz - 1.4, chance(0.4)); // bottles on the shelf
+    for (let x = cxa + 0.3; x < cxb - 0.3; x += 0.6) { plate(S, F, x, fl + 1.045, cz + 0.2, 0.08); chopsticks(S, F, x + 0.12, fl + 1.045, cz + 0.22, Math.PI / 2); teacup(S, F, x - 0.13, fl + 1.045, cz + 0.12, 'ceramicG'); }
     S.g('hinoki').cbox(at(F, (cxa + cxb) / 2, fl + 1.12, cz - 1.4), cxb - cxa, 0.03, 0.25, 0.005);
     const menu = /寿司/.test(st.name) ? ['まぐろ', 'えび', 'たまご', 'いか', 'さば'] : /焼鳥/.test(st.name) ? ['ねぎま', 'つくね', 'かわ', 'ささみ', 'ビール'] : /蕎麦|うどん/.test(st.name) ? ['かけ', 'ざる', 'きつね', '天ぷら', '月見'] : ['おでん', '枝豆', '冷奴', '焼酎', 'ビール'];
     menu.forEach((m, i) => carvedBoard(S, at(F, big[0] + 0.12, ceil - 0.45, -1.0 - i * 0.28, 0, Math.PI / 2, 0), m, { size: 0.07, vertical: true, w: 0.14, h: 0.5, wood: 'hinoki', ink: 'blackLacquer', frame: null }));
@@ -127,13 +140,13 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
     // counter at the back of the big side, small tables with chairs, cakes in a case
     const cz = -D + 1.2;
     S.g('hinoki').cbox(at(F, bx, fl + 0.5, cz), bw - 0.3, 1.0, 0.5, 0.01); S.g('steel').cbox(at(F, bx - bw / 4, fl + 1.2, cz - 0.1), 0.35, 0.4, 0.3, 0.01);
-    S.g('glassClear').box(at(F, bx + bw / 5, fl + 1.15, cz), 0.7, 0.3, 0.4); for (let k = 0; k < 5; k++) S.g(pick(['cloth2', 'white', 'yellowP', 'terracotta'])).cyl(at(F, bx + bw / 5 - 0.28 + k * 0.14, fl + 1.06, cz), 0.04, 0.04, 0.06, 10);
+    S.g('glassClear').box(at(F, bx + bw / 5, fl + 1.15, cz), 0.7, 0.3, 0.4); for (let k = 0; k < 5; k++) { const x = bx + bw / 5 - 0.28 + k * 0.14; plate(S, F, x, fl + 1.02, cz, 0.06, 'ceramicW'); S.g(pick(['cloth2', 'egg', 'yellowP', 'terracotta', 'negi'])).cbox(at(F, x, fl + 1.06, cz), 0.06, 0.05, 0.05, 0.012); S.g(pick(['apple', 'egg', 'negi'])).cbox(at(F, x, fl + 1.088, cz), 0.035, 0.008, 0.035, 0.003); }
     person(S, F, bx, fl, cz - 0.55, 0, 'Counter_Idle_Loop', 'shop');
     for (let z = -1.1, k = 0; z > cz + 1.0; z -= 1.6, k++) {
       S.g('dark').cyl(at(F, bx, fl + 0.72, z), 0.38, 0.38, 0.04, 18); S.g('blackMetal').cyl(at(F, bx, fl + 0.36, z), 0.03, 0.03, 0.72, 8);
       for (const sx of [-0.6, 0.6]) { S.g(st.wood).cbox(at(F, bx + sx, fl + 0.44, z), 0.4, 0.05, 0.4, 0.01); S.g(st.wood).cbox(at(F, bx + sx * 1.3, fl + 0.7, z), 0.05, 0.5, 0.4, 0.01); for (const [a, b] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) S.g(st.wood).cyl(at(F, bx + sx + a, fl + 0.21, z + b), 0.015, 0.015, 0.42, 6); }
-      S.g('white').cyl(at(F, bx - 0.15, fl + 0.78, z), 0.04, 0.035, 0.08, 10); S.g('white').cyl(at(F, bx + 0.15, fl + 0.75, z + 0.05), 0.08, 0.08, 0.012, 14);
-      if (k < 2) { person(S, F, bx - 0.6, fl, z, Math.PI / 2, 'Sitting_Talking_Loop', 'casual'); if (k === 0) person(S, F, bx + 0.6, fl, z, -Math.PI / 2, 'Sitting_Nodding_Loop', 'kimono'); }
+      teacup(S, F, bx - 0.15, fl + 0.74, z); plate(S, F, bx + 0.15, fl + 0.74, z + 0.05, 0.08, 'ceramicW'); teapot(S, F, bx, fl + 0.74, z - 0.15, 1.2); S.g('cloth2').cbox(at(F, bx + 0.15, fl + 0.77, z + 0.05), 0.07, 0.04, 0.06, 0.008);
+      if (k < 2) { person(S, F, bx - 0.6, fl, z, Math.PI / 2, 'Sitting_Talking_Loop', 'casual'); if (k === 0) person(S, F, bx + 0.6, fl, z, -Math.PI / 2, 'Sitting_Nodding_Loop', 'kimono'); else act(S, F, bx + 0.6, fl + 0.47, z, 'seat', -Math.PI / 2); } else { act(S, F, bx + 0.6, fl + 0.47, z, 'seat', -Math.PI / 2); act(S, F, bx - 0.6, fl + 0.47, z, 'seat', Math.PI / 2); }
     }
   } else if (role === 'inn') {
     S.g('dark').cbox(at(F, bx, ry + 0.5, -1.5), bw - 0.5, 1.0, 0.5, 0.01); S.g('hinoki').cbox(at(F, bx, ry + 1.02, -1.5), bw - 0.4, 0.04, 0.6, 0.01);
@@ -149,6 +162,7 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
   } else { // retail
     retail(S, F, st, big, bx, bw, ry, D);
     person(S, F, bx, ry, -D + 1.6, 0, chance(0.5) ? 'Counter_Idle_Loop' : 'Counter_Show', 'shop');
+    walker(S, F, [[bx - 0.1, -1.4], [bx + 0.1, -D + 2.0]], ry, 'shop', 'Counter_Show', 5);
     if (chance(0.6)) person(S, F, bx > (e0 + e1) / 2 ? e0 + 0.35 : e1 - 0.35, fl, -3.2, -Math.PI / 2 * (bx > (e0 + e1) / 2 ? -1 : 1), 'Idle_LookAround_Loop', chance(0.5) ? 'kimono' : 'casual');
   }
   decal(S, 'shade', at(F, w / 2, ceil - 0.5, -D - 0.08), WT.AO_TOP, w - 0.2, 1.0);
@@ -164,11 +178,12 @@ function retail(S, F, st, big, bx, bw, ry, D) {
   else if (/豆腐|湯葉/.test(n)) { for (let k = 0; k < 2; k++) { const z = -1.2 - k * 1.3; S.g('steel').cbox(at(F, bx, ry + 0.35, z), 0.9, 0.7, 1.0, 0.02); S.g('water').box(at(F, bx, ry + 0.69, z), 0.84, 0.01, 0.94); for (let j = 0; j < 6; j++) S.g('white').cbox(at(F, bx - 0.25 + (j % 3) * 0.25, ry + 0.66, z - 0.2 + Math.floor(j / 3) * 0.4), 0.18, 0.08, 0.22, 0.01); } }
   else if (/漬物|米|酒/.test(n)) { for (let k = 0; k < 6; k++) { const z = -0.9 - Math.floor(k / 2) * 0.9, x = bx + (k % 2 ? 0.35 : -0.35); S.g('cedarNew').cyl(at(F, x, ry + 0.3, z), 0.28, 0.25, 0.6, 16); for (const y of [0.1, 0.5]) S.g('steel').add(at(F, x, ry + y, z, Math.PI / 2, 0, 0), new THREE.TorusGeometry(0.27, 0.01, 4, 18)); S.g(/米/.test(n) ? 'white' : /酒/.test(n) ? 'blackLacquer' : 'yellowP').cyl(at(F, x, ry + 0.6, z), 0.24, 0.24, 0.02, 16); } if (/酒/.test(n)) shelfZ(S, F, wallX + dirX * 0.15, -0.6, -D + 1.6, ry, 3, 0.3, 'dark', y => { for (let z = -0.7; z > -D + 1.7; z -= 0.12) S.g(pick(['blackLacquer', 'greenP', 'white'])).cyl(at(F, wallX + dirX * 0.15, y + 0.17, z), 0.045, 0.045, 0.34, 8); }); }
   else if (/薬/.test(n)) { S.g('dark').cbox(at(F, wallX + dirX * 0.25, ry + 0.95, (-0.6 - D + 1.6) / 2), 0.5, 1.9, D - 2.4, 0.01); for (let r = 0; r < 7; r++) for (let z = -0.8; z > -D + 1.8; z -= 0.25) { S.g(r % 2 ? 'hinoki' : 'cedarNew').cbox(at(F, wallX + dirX * 0.505, ry + 0.2 + r * 0.25, z), 0.012, 0.22, 0.22, 0.004); S.g('white').box(at(F, wallX + dirX * 0.513, ry + 0.27 + r * 0.25, z), 0.004, 0.05, 0.1); } for (let r = 0; r < 7; r++) for (let z = -0.8; z > -D + 1.8; z -= 0.25) S.g('brass').cyl(at(F, wallX + dirX * 0.522, ry + 0.17 + r * 0.25, z, 0, 0, Math.PI / 2), 0.012, 0.012, 0.016, 6); }
-  else shelfZ(S, F, wallX + dirX * 0.18, -0.6, -D + 1.6, ry, 4, 0.32, 'hinoki', y => { for (let z = -0.75; z > -D + 1.7; z -= 0.18) S.g(pick(['cloth0', 'cloth1', 'redLacquer', 'blackLacquer', 'cloth3', 'white'])).cbox(at(F, wallX + dirX * 0.18, y + 0.06, z), 0.22, 0.11, 0.14, 0.008); });
+  else shelfZ(S, F, wallX + dirX * 0.18, -0.6, -D + 1.6, ry, 4, 0.32, 'hinoki', y => goodsFor(S, F, n, wallX + dirX * 0.18, y, (-0.6 - D + 1.6) / 2, 0.24, D - 2.4));
   // middle display table with goods
   S.g('dark').cbox(at(F, bx + dirX * 0.2, ry + 0.38, -2.4), Math.min(1.0, bw - 0.8), 0.06, 1.4, 0.01);
   for (const [a, b] of [[-0.4, -0.6], [0.4, -0.6], [-0.4, 0.6], [0.4, 0.6]]) S.g('dark').cbox(at(F, bx + dirX * 0.2 + a * Math.min(1, (bw - 0.8)), ry + 0.18, -2.4 + b), 0.05, 0.36, 0.05, 0.006);
-  for (let k = 0; k < 8; k++) S.g(pick(['cloth0', 'cloth2', 'white', 'redLacquer', 'cloth3'])).cbox(at(F, bx + dirX * 0.2 + rr(-0.3, 0.3), ry + 0.46, -2.4 + rr(-0.55, 0.55), 0, rr(0, 3), 0), 0.16, 0.08, 0.12, 0.01);
+  goodsFor(S, F, n, bx + dirX * 0.2, ry + 0.41, -2.4, Math.min(1.0, bw - 0.8) - 0.1, 1.3);
+  hangingNoren(S, F, bx, ry + 2.0, -D + 0.35, Math.min(1.2, bw - 0.6));
 }
 
 // ---------- modern houses: shop, cafe or living room behind the glass ----------
@@ -187,7 +202,7 @@ export function modernRooms(S, F, p, st, w, fl, deep) {
     person(S, F, w * 0.35, fl + 0.02, -2.5, 0, 'Sitting_Idle_Loop', 'casual'); if (chance(0.6)) person(S, F, 1.2, fl, -D + 0.75, Math.PI, 'Bandage_Loop', 'casual');
   } else {
     // convenience-style shelves in rows, a counter by the door
-    for (let r = 0; r < 2; r++) { const x = w * (0.35 + r * 0.3); for (let y = 0.2; y < 1.6; y += 0.4) { S.g('white').cbox(at(F, x, fl + y, -D / 2 - 0.5), 0.6, 0.03, D - 3, 0.005); for (let z = -2.2; z > -D + 1.2; z -= 0.15) S.g(pick(['redP', 'blueP', 'yellowP', 'greenP', 'white', 'cloth2'])).cbox(at(F, x + (chance(0.5) ? 0.15 : -0.15), fl + y + 0.09, z), 0.18, 0.15, 0.1, 0.005); } S.g('white').box(at(F, x, fl + 0.85, -D / 2 - 0.5), 0.04, 1.7, D - 3); }
+    for (let r = 0; r < 2; r++) { const x = w * (0.35 + r * 0.3); for (let y = 0.2; y < 1.6; y += 0.4) { S.g('white').cbox(at(F, x, fl + y, -D / 2 - 0.5), 0.6, 0.03, D - 3, 0.005); for (let z = -2.2; z > -D + 1.2; z -= 0.09) for (const sx of [0.15, -0.15]) konbiniItem(S, F, x + sx, fl + y + 0.015, z); } S.g('white').box(at(F, x, fl + 0.85, -D / 2 - 0.5), 0.04, 1.7, D - 3); }
     S.g('white').cbox(at(F, w - 0.9, fl + 0.5, -1.4), 1.2, 1.0, 0.6, 0.01); S.g('blackLacquer').cbox(at(F, w - 0.8, fl + 1.1, -1.4), 0.35, 0.2, 0.3, 0.01);
     person(S, F, w - 0.9, fl, -2.0, 0, 'Counter_Idle_Loop', 'shop'); person(S, F, w * 0.5, fl, -3.2, Math.PI / 2, 'Idle_LookAround_Loop', 'casual');
   }

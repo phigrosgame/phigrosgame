@@ -1,5 +1,7 @@
 // interiors: two walk-in shops (ramen, wagashi) and fake rooms behind every other window
 import { THREE, MAT, at, rr, pick, chance, Geo } from './core.js';
+import { ramenBowl } from './goods.js';
+import { act } from './rooms.js';
 import { carvedBoard, mergeGeos } from './signs.js';
 import { personSlot } from './rooms.js';
 
@@ -69,7 +71,7 @@ export function ramenInterior(S, F, p, st, w, fl, y1, deep) {
     S.g('blackMetal').cyl(at(F, x, fl + 0.675, cz + 0.55), 0.15, 0.17, 0.02, 16);
     // condiments on the upper shelf, a bowl of ramen in front of some seats
     S.g('redLacquer').cyl(at(F, x - 0.05, fl + 1.3, cz - 0.17), 0.025, 0.025, 0.08, 10); S.g('white').cyl(at(F, x + 0.04, fl + 1.31, cz - 0.17), 0.022, 0.022, 0.1, 10); S.g('blackLacquer').cbox(at(F, x + 0.12, fl + 1.3, cz - 0.17), 0.08, 0.08, 0.06, 0.005);
-    if (k % 3 !== 1) { S.g('blackLacquer').add(at(F, x, fl + 1.025, cz + 0.18), bowlGeo(0.12, 0.08)); S.g('cloth2').cyl(at(F, x, fl + 1.095, cz + 0.18), 0.1, 0.1, 0.005, 18); S.g('cloth0').cbox(at(F, x + 0.03, fl + 1.1, cz + 0.16), 0.06, 0.008, 0.05, 0.002); S.g('cloth3').cbox(at(F, x - 0.04, fl + 1.1, cz + 0.2), 0.03, 0.006, 0.07, 0.002); S.g('hinoki').cbox(at(F, x + 0.16, fl + 1.035, cz + 0.18, 0, 0.3, 0), 0.008, 0.008, 0.22, 0.002); }
+    ramenBowl(S, F, x, fl + 1.025, cz + 0.18, 0);
     S.g('glassClear').cyl(at(F, x - 0.16, fl + 1.07, cz + 0.2), 0.03, 0.035, 0.1, 10);
   }
   // menu boards hanging above the kitchen (carved wooden slats)
@@ -96,6 +98,8 @@ export function ramenInterior(S, F, p, st, w, fl, y1, deep) {
   // people: two cooks at the pots and the counter, customers eating, one at the table, one buying a ticket
   personSlot(S, F, 1.6, fl, zk + 1.0, Math.PI, 'Bandage_Loop', 'cook');
   personSlot(S, F, cm + 0.6, fl, cz - 0.6, 0, 'Interact', 'cook');
+  for (const k of [1, 4, 7]) act(S, F, cx0 + 0.3 + k * (cl - 0.6) / 7, fl + 0.76, cz + 0.55, 'seat', Math.PI);
+  act(S, F, dx, fl, -1.2, 'ticket', 0);
   for (const k of [0, 2, 3, 5, 6]) personSlot(S, F, cx0 + 0.3 + k * (cl - 0.6) / 7, fl + 0.29, cz + 0.6, Math.PI, ['Sitting_Idle_Loop', 'Sitting_Talking_Loop', 'Sitting_Nodding_Loop'][k % 3], 'casual');
   personSlot(S, F, tx, fl + 0.06, tz + 0.6, Math.PI, 'Sitting_Talking_Loop', 'casual'); personSlot(S, F, tx, fl + 0.06, tz - 0.6, 0, 'Sitting_Nodding_Loop', 'kimono');
   personSlot(S, F, dx + 0.15, fl, -1.25, 0, 'Interact', 'casual');

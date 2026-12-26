@@ -394,13 +394,24 @@ function frameRect(S, F, cx, cy, z, w, h, t, mat) {
   S.g(mat).cbox(at(F, cx, cy + h / 2 - t / 2, z), w, t, t, t * 0.15); S.g(mat).cbox(at(F, cx, cy - h / 2 + t / 2, z), w, t, t, t * 0.15);
   S.g(mat).cbox(at(F, cx - w / 2 + t / 2, cy, z), t, h - 2 * t, t, t * 0.15); S.g(mat).cbox(at(F, cx + w / 2 - t / 2, cy, z), t, h - 2 * t, t, t * 0.15);
 }
+const PLAQ = {};
+export function plaqueMat(open) {
+  const k = open ? 'o' : 'c'; if (PLAQ[k]) return PLAQ[k];
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = open ? '#f4ecd8' : '#6b4a2e'; g.fillRect(0, 0, 64, 128); g.strokeStyle = open ? '#a3241b' : '#2a1a10'; g.lineWidth = 4; g.strokeRect(3, 3, 58, 122);
+  g.fillStyle = open ? '#a3241b' : '#f1e6cf'; g.font = 'bold 30px JDSerif, serif'; g.textAlign = 'center'; (open ? '営業中' : '準備中').split('').forEach((ch, i) => g.fillText(ch, 32, 38 + i * 36));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; PLAQ[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); return PLAQ[k];
+}
 function entrance(S, F, p, st, x0, x1, fl, ph) {
   const bw = x1 - x0, cx = (x0 + x1) / 2, wood = st.wood;
   const openDoor = p.kind === 'ramen' || p.kind === 'wagashi' || LV2;
   if (!openDoor) roomQuad(S, at(F, cx, fl + ph / 2 + 0.06, -0.3), bw, ph, st.shop ? 1 : 2);
   S.g('steel').box(at(F, cx, fl + 0.005, -0.18), bw, 0.012, 0.03); // rail
+  const S0 = S;
   for (let k = 0; k < 2; k++) {
-    const px = openDoor ? x0 + bw * 0.25 + 0.02 * k : x0 + bw * (k + 0.5) / 2 + (k ? -0.08 : 0), pw = bw / 2 + 0.02, z = -0.2 - k * 0.05;
+    // with an interior behind it, the front panel is a separate object that slides open when someone walks up (see main.js doors)
+    const slide = openDoor && k === 1; if (slide) S = new Sink();
+    const px = slide ? x0 + bw * 0.75 - 0.02 : openDoor ? x0 + bw * 0.25 : x0 + bw * (k + 0.5) / 2 + (k ? -0.08 : 0), pw = bw / 2 + 0.02, z = -0.2 - k * 0.05;
     frameRect(S, F, px, fl + 0.06 + ph / 2, z, pw, ph, 0.05, wood);
     S.g(wood).box(at(F, px, fl + 0.4, z), pw - 0.1, 0.6, 0.02); // lower board
     S.g(st.shop ? 'glassClear' : 'paperGlow').box(at(F, px, fl + 0.06 + ph * 0.62, z), pw - 0.1, ph * 0.62, 0.006);
@@ -409,6 +420,11 @@ function entrance(S, F, p, st, x0, x1, fl, ph) {
     for (let s = 1; s < 4; s++) S.g(wood).cbox(at(F, px, fl + 0.06 + ph * 0.31 + s * ph * 0.155, z + 0.012), pw - 0.1, 0.018, 0.02, 0.003);
     S.g(wood).cbox(at(F, px, fl + 0.72, z), pw - 0.1, 0.04, 0.03, 0.005);
     S.g('brass').cyl(at(F, px + (k ? -1 : 1) * (pw / 2 - 0.1), fl + 1.0, z + 0.03, Math.PI / 2, 0, 0), 0.018, 0.018, 0.012, 12);
+    if (slide) { const g = S.build(); S = S0; const c = new THREE.Vector3(px, fl + 1.0, 0.3).applyMatrix4(F); g.userData.door = { dir: p.d.clone(), open: -(bw * 0.5 - 0.04), at: c, s: 1 }; g.position.copy(p.d).multiplyScalar(g.userData.door.open); S.obj(g); }
+  }
+  if (st.shop && openDoor) { // opening-hours board hanging by the door: 営業中 / 準備中, switched by main.js with the time of day
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.015), plaqueMat(true)); g.position.copy(new THREE.Vector3(x1 - 0.2, fl + 1.45, 0.16).applyMatrix4(F)); g.quaternion.setFromRotationMatrix(F);
+    g.userData.plaque = true; S.obj(g);
   }
   if (st.shop) {
     const [bg, fg] = p.kind === 'ramen' ? ['#8e1b17', '#f6ecdc'] : p.kind === 'wagashi' ? ['#f2ece0', '#2a3a55'] : pick([['#1c2a3f', '#f1e8d6'], ['#3a1f1a', '#f1e8d6'], ['#e9e1cf', '#1c2a3f'], ['#4e5e3e', '#f1e8d6']]);
@@ -614,4 +630,13 @@ function standSign(S, F, x, p, st) { // 置き看板: vertical light box on a sm
   const yb = lerp(p.hS, p.hE, x / p.w) - Math.min(p.hS, p.hE);
   S.g('blackMetal').cbox(at(F, x, yb + 0.05, 0.75), 0.42, 0.1, 0.32, 0.015);
   lightBox(S, at(F, x, yb + 0.85, 0.75, 0, rr(-0.5, 0.5), 0), txt, { vertical: true, w: 0.34, h: 1.3, d: 0.22, bg: p.kind === 'ramen' ? '#ffd23f' : '#f4efe4', fg: p.kind === 'ramen' ? '#9b1c14' : '#2a2a2a', font: p.kind === 'ramen' ? 'sans' : 'serif' });
+}
+
+// where people walk in and out: a point on the street in front of the entrance, the doorway, and a spot inside
+export function entranceOf(p, st) {
+  const sb = st.setback, O = p.S.clone().addScaledVector(p.n, -sb);
+  const nb = Math.max(2, Math.round(p.w / 1.75)), bay = p.w / nb;
+  const x = st.type.startsWith('modern') ? p.w - 0.6 : (st.entrance + 0.5) * bay;
+  const at = z => O.clone().addScaledVector(p.d, x).addScaledVector(p.n, z);
+  return { out: at(sb + 1.8), door: at(0.25), inside: at(-2.4), floor: Math.max(p.hS, p.hE) + 0.26 };
 }

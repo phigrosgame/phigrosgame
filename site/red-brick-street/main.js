@@ -349,17 +349,17 @@ function buildInteriors() {
     const front = r.c.clone().addScaledVector(n, 0.9 - 0.2), back = r.c.clone().addScaledVector(n, 0.9 - 11);
     const P = (base, s, y) => base.clone().addScaledVector(rt, s * r.w / 2).setY(y);
     const fl = P(front, -1, y1), fr = P(front, 1, y1), bl = P(back, -1, y1), br = P(back, 1, y1);
-    quad(tops, bl, br, fr, fl, [bl.x / 4, bl.z / 4, br.x / 4, br.z / 4, fr.x / 4, fr.z / 4, fl.x / 4, fl.z / 4]);
+    // roof top and back wall can't be seen from the street: not built
     const D = 10.8, H = y1 - y0;
-    quad(sides, P(back, -1, y0), P(back, 1, y0), P(back, 1, y1), P(back, -1, y1), [0, y0 / 2.5, r.w / 2.5, y0 / 2.5, r.w / 2.5, y1 / 2.5, 0, y1 / 2.5]);
     quad(sides, P(front, -1, y0), P(back, -1, y0), P(back, -1, y1), P(front, -1, y1), [0, y0 / 2.5, D / 2.5, y0 / 2.5, D / 2.5, y1 / 2.5, 0, y1 / 2.5]);
     quad(sides, P(back, 1, y0), P(front, 1, y0), P(front, 1, y1), P(back, 1, y1), [0, y0 / 2.5, D / 2.5, y0 / 2.5, D / 2.5, y1 / 2.5, 0, y1 / 2.5]);
     roofs.push({ c: r.c.clone().addScaledVector(n, 0.9 - 5.6).setY(y1), n: n.clone(), w: r.w - 1.5, d: 8.5 });
   }
   const mk = (B, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setIndex(B.i); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); scene.add(m); };
-  const sm = pbr('factory_brick', 1, 0xc8b8b0), tm = pbr('bitumen', 1); sm.side = THREE.DoubleSide; tm.side = THREE.DoubleSide; mk(sides, sm); mk(tops, tm);
+  const sm = pbr('factory_brick', 1, 0xc8b8b0), tm = pbr('bitumen', 1); sm.side = THREE.DoubleSide; tm.side = THREE.DoubleSide; mk(sides, sm);
 }
 const roofs = [];
+const ROOF_CLUTTER = false; // rooftops can't be seen from where you walk
 
 // ---------- ground ----------
 const texLoader = new THREE.TextureLoader();
@@ -523,7 +523,7 @@ function buildProps() {
   }
   // rooftop clutter: aircon units, ducts, utility boxes
   const duct = Object.keys(META[F('modular_airduct_circular_01')]);
-  for (const r of roofs) {
+  for (const r of (ROOF_CLUTTER ? roofs : [])) {
     const rt = new THREE.Vector3().crossVectors(UP, r.n);
     const nItems = 1 + Math.floor(rnd() * 3);
     for (let k = 0; k < nItems; k++) {
@@ -597,6 +597,19 @@ for (const s of spots) {
 }
 function toggleFly() { fly = !fly; $('bFly').textContent = fly ? '飛行' : '走路'; $('bFly').classList.toggle('on', fly); if (!fly) { pos.y = groundAt(pos.x, pos.z) + 1.65; if (!walkable(pos.x, pos.z)) pos.set(2, 1.65, 2.5); } }
 $('bFly').onclick = toggleFly;
+// ---------- fly speed + auto tour ----------
+let FLYSPD = 1, tour = null;
+const mkBtn = (id, txt) => { const b = document.createElement('button'); b.id = id; b.textContent = txt; $('ui').appendChild(b); return b; };
+const SPDS = [1, 2, 4, 8];
+const bSpd = mkBtn('bSpd', '飛行速度 ×1');
+bSpd.onclick = () => { FLYSPD = SPDS[(SPDS.indexOf(FLYSPD) + 1) % SPDS.length]; bSpd.textContent = '飛行速度 ×' + FLYSPD; };
+const bTour = mkBtn('bTour', '自動導覽');
+function tourStop() { if (!tour) return; clearTimeout(tour.timer); tour = null; bTour.textContent = '自動導覽'; bTour.classList.remove('on'); }
+function tourStep() { if (!tour) return; const btns = [...$('spots').children]; if (!btns.length) return tourStop(); btns[tour.i % btns.length].click(); tour.i++; tour.timer = setTimeout(tourStep, 4500); }
+bTour.onclick = () => { if (tour) return tourStop(); tour = { i: 0, timer: 0 }; bTour.textContent = '停止導覽'; bTour.classList.add('on'); tourStep(); };
+renderer.domElement.addEventListener('pointerdown', tourStop);
+addEventListener('keydown', e => { if (!/^F\d/.test(e.code)) tourStop(); });
+
 
 // ---------- UI ----------
 function resLabel() { $('bRes').textContent = '解析度 ' + resLevels[resIdx].toFixed(2) + 'x'; }
@@ -720,7 +733,7 @@ renderer.setAnimationLoop(SHOT ? null : () => {
     let mx = joy.x, mz = joy.y;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1;
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
-    const sp = (keys.ShiftLeft || keys.ShiftRight ? 11 : 4.2) * (fly ? 2.2 : 1);
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 11 : 4.2) * (fly ? 2.2 * FLYSPD : 1);
     if (mx || mz) {
       if (fly) { fwd.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); }
       else fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));

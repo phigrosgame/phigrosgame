@@ -49,9 +49,34 @@ export const STREETS = [
   { id: 'S19', x0: 65, x1: 70, z0: 73, z1: 91, h: () => 0, w: 5 },
   { id: 'S14', x0: -65, x1: -60, z0: -100, z1: -47.5, h: (x, z) => S9h(z), w: 5 },
   { id: 'S11', x0: 80, x1: 85, z0: -120, z1: -47.5, h: (x, z) => S11h(z), w: 5 },
+  // ---- west district (phase 3): riverside street with a tram, the river with a walk along its bed, a bridge, the west bank, a winding slope up to a temple ----
+  { id: 'W2', x0: -88, x1: -65, z0: -47.5, z1: -42.5, h: () => H2a, w: 5, west: true },
+  { id: 'WK', x0: -88, x1: -65, z0: 15.3, z1: 19.3, h: () => 0, w: 4, west: true },
+  { id: 'KB', x0: -96, x1: -88, z0: -110, z1: 60, h: (x, z) => KBh(z), w: 8, west: true, tram: true },
+  { id: 'RB1', x0: -104, x1: -97, z0: -110, z1: -49, h: (x, z) => KBh(z) - 2.8, w: 7, west: true, riverbed: true },
+  { id: 'RB2', x0: -104, x1: -97, z0: -41, z1: 60, h: (x, z) => KBh(z) - 2.8, w: 7, west: true, riverbed: true },
+  { id: 'RP1', x0: -100.5, x1: -95.5, z0: 0, z1: 3, h: (x, z) => lerp(KBh(z) - 2.8, KBh(z), clamp((x + 100) / 4, 0, 1)), west: true, stairs: 'x' },
+  { id: 'RP2', x0: -100.5, x1: -95.5, z0: -72, z1: -69, h: (x, z) => lerp(KBh(z) - 2.8, KBh(z), clamp((x + 100) / 4, 0, 1)), west: true, stairs: 'x' },
+  { id: 'TS', x0: -133, x1: -103.5, z0: 28.6, z1: 30.2, h: (x, z) => KBh(z) - 3.25, west: true, custom: true },
+  { id: 'RP3', x0: -141, x1: -132.5, z0: 28.6, z1: 30.2, h: (x, z) => lerp(KBh(z) - 3.25, H2a, clamp((-132.5 - x) / 8, 0, 1)), west: true, stairs: 'x' },
+  { id: 'BR', x0: -140.5, x1: -95.5, z0: -47.5, z1: -42.5, h: x => H2a + 1.0 * Math.sin(Math.PI * clamp((x + 140.5) / 45, 0, 1)), west: true, custom: true },
+  { id: 'WB', x0: -146, x1: -140, z0: -80, z1: 40, h: () => H2a, w: 6, west: true },
+  { id: 'SL', x0: -192, x1: -144, z0: -80, z1: -40, west: true, custom: true, poly: [[-145, -45], [-153, -45.5], [-160, -48], [-166, -52.5], [-171, -58], [-176, -64], [-181, -69.5], [-186, -73.5], [-192, -76]], pw: 4.6, h0: H2a, h1: 9.0 },
+  { id: 'TM', x0: -228, x1: -190, z0: -100, z1: -52, h: () => 9.0, west: true, custom: true, temple: true },
 ];
-const STREET_ORDER = ['S2', 'S3', 'S6', 'S1', 'K1W', 'K1E', 'S5', 'S7', 'S9', 'S10', 'S8', 'A4', 'S11', 'S16', 'S12', 'S17', 'S19', 'S14', 'A1', 'A2', 'PL', 'PL2', 'PL3', 'SH', 'TP'];
-export function inRect(r, x, z, m = 0) { return x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m; }
+// riverside street height: level with the canal promenade in the north, with the main street (S2) in the south
+function KBh(z) { return z >= 17.3 ? 0 : z <= -45 ? H2a : lerp(0, H2a, (17.3 - z) / 62.3); }
+// winding street: distance to its centre line, height along it
+for (const s of STREETS) if (s.poly) {
+  const P = s.poly, seg = []; let L = 0;
+  for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push([P[i - 1], P[i], L, l]); L += l; }
+  s.len = L; s.seg = seg;
+  s.near = (x, z) => { let best = [1e9, 0]; for (const [a, b, l0, l] of seg) { const dx = b[0] - a[0], dz = b[1] - a[1]; const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (l * l), 0, 1); const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (d < best[0]) best = [d, l0 + l * t]; } return best; };
+  s.contains = (x, z, m = 0) => s.near(x, z)[0] <= s.pw / 2 - m;
+  s.h = (x, z) => { const u = s.near(x, z)[1] / L; return lerp(s.h0, s.h1, u * u * (3 - 2 * u)); };
+}
+const STREET_ORDER = ['RP1', 'RP2', 'RP3', 'TS', 'BR', 'W2', 'WK', 'KB', 'RB1', 'RB2', 'WB', 'SL', 'TM', 'S2', 'S3', 'S6', 'S1', 'K1W', 'K1E', 'S5', 'S7', 'S9', 'S10', 'S8', 'A4', 'S11', 'S16', 'S12', 'S17', 'S19', 'S14', 'A1', 'A2', 'PL', 'PL2', 'PL3', 'SH', 'TP'];
+export function inRect(r, x, z, m = 0) { if (r.contains) return x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m && r.contains(x, z, -m); return x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m; }
 export function streetAt(x, z) {
   // priority: S2 at the S1/S2 overlap, S3 at the S2/S3 overlap
   for (const id of STREET_ORDER) { const s = STREETS.find(q => q.id === id); if (inRect(s, x, z)) return s; }
@@ -65,13 +90,15 @@ export function H(x, z, noZones) {
   if (!noZones) { const q = zoneAt(x, z); if (q) return q.y; }
   const s = streetAt(x, z); if (s) return s.h(x, z);
   let best = null, bd = 1e9;
-  for (const q of STREETS) { const cx = clamp(x, q.x0, q.x1), cz = clamp(z, q.z0, q.z1); const d = Math.hypot(cx - x, cz - z); if (d < bd) { bd = d; best = [q, cx, cz]; } }
+  for (const q of STREETS) { if (q.contains) { const [d] = q.near(x, z); const dd = Math.max(0, d - q.pw / 2); if (dd < bd) { bd = dd; best = [q, x, z]; } continue; } const cx = clamp(x, q.x0, q.x1), cz = clamp(z, q.z0, q.z1); const d = Math.hypot(cx - x, cz - z); if (d < bd) { bd = d; best = [q, cx, cz]; } }
   return best[0].h(best[1], best[2]);
 }
 export function walkable(x, z) {
   const m = 0.35;
   for (const q of ZONES) if (x > q.x0 + 0.05 && x < q.x1 - 0.05 && z > q.z0 + 0.05 && z < q.z1 - 0.05) return true;
   for (const s of STREETS) if (x > s.x0 + m && x < s.x1 - m && z > s.z0 + m && z < s.z1 - m) {
+    if (s.contains) { if (s.contains(x, z, m)) return true; continue; }
+    if (s.temple && (x < -227 || z < -99 || z > -53)) return false;
     if (s.id === 'TP' && (x < 31 || x > 65 || z < -151)) return false;
     return true;
   }
@@ -128,7 +155,24 @@ export const FRONTAGES = [
   F('S2n2', 60.5, -47.5, 80, -47.5, [0, 0, 1]),
   F('S11w', 80, -57.5, 80, -120, [1, 0, 0], { gaps: [[16.4, 18.6]] }),
   F('S11e', 85, -120, 85, -47.5, [-1, 0, 0]),
+  // west district
+  F('KBe', -88, -110, -88, 60, [-1, 0, 0], { depth: 9, west: true, gaps: [[-47.5 + 110, -42.5 + 110], [15.3 + 110, 19.3 + 110]] }),
+  F('WBw', -146, 40, -146, -80, [1, 0, 0], { depth: 9, west: true, gaps: [[81.5, 88.5]] }),
+  ...slopeFrontages(),
 ];
+// houses on both sides of the winding street, one frontage per straight piece (skipping the first piece by the west bank)
+function slopeFrontages() {
+  const P = [[-145, -45], [-153, -45.5], [-160, -48], [-166, -52.5], [-171, -58], [-176, -64], [-181, -69.5], [-186, -73.5], [-192, -76]], hw = 2.3, out = [];
+  for (let i = 2; i < P.length - 1; i++) {
+    const a = new THREE.Vector3(P[i - 1][0], 0, P[i - 1][1]), b = new THREE.Vector3(P[i][0], 0, P[i][1]);
+    for (const side of [1, -1]) {
+      const A = side > 0 ? a : b, B = side > 0 ? b : a, d = B.clone().sub(A).normalize(), n = d.clone().cross(UP);
+      const S = A.clone().addScaledVector(n, -hw).addScaledVector(d, 0.6), E = B.clone().addScaledVector(n, -hw).addScaledVector(d, -0.6);
+      out.push(F('SL' + i + (side > 0 ? 'a' : 'b'), S.x, S.z, E.x, E.z, [n.x, 0, n.z], { depth: 7, west: true, slope: true }));
+    }
+  }
+  return out;
+}
 
 // split each frontage into plots
 export function makePlots() {
