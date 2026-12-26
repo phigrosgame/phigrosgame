@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>京都細節版・街區整合示範</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#101116;color:#e9e4d8;font-family:"Noto Sans TC",system-ui,sans-serif}
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #title{position:fixed;left:16px;top:12px;font-size:15px;font-weight:600;letter-spacing:.04em;text-shadow:0 1px 4px #000;pointer-events:none}
+  #title small{display:block;font-weight:400;font-size:12px;color:#c9c3b5;margin-top:3px}
+  #panel{position:fixed;left:14px;bottom:14px;background:rgba(18,20,26,.78);border:1px solid #2e313b;border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.7;backdrop-filter:blur(6px);max-width:300px}
+  #panel b{color:#f3d9a4;font-weight:600}
+  #panel a{color:#f3a58c}
+  #ctrl{position:fixed;right:14px;top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  #ctrl button{background:rgba(28,30,38,.88);color:#cfc9bb;border:1px solid #3a3d47;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;min-width:92px}
+  #ctrl button.on{background:#b5342a;border-color:#b5342a;color:#fff}
+  #load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(18,20,26,.85);border:1px solid #2e313b;border-radius:10px;padding:12px 18px;font-size:13px;color:#c9c3b5}
+  #load.hide{display:none}
+  #bar{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:min(360px,60vw);height:3px;background:#2a2d36;border-radius:2px;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:#d9a05b;transition:width .2s}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="title">京都細節版・街區整合示範<small>全部由 models/glb 的 GLB 模型用 GLTFLoader 擺出來</small></div>
+<div id="bar"><i></i></div>
+<div id="load">載入模型…</div>
+<div id="panel"></div>
+<div id="ctrl">
+  <button id="bNight">夜間</button>
+  <button id="bRot" class="on">自動環繞</button>
+  <button id="bTop">俯瞰視角</button>
+  <button id="bStreet">街道視角</button>
+  <button id="bLight" class="on">路燈光暈</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const Q = new URLSearchParams(location.search);
+const manifest = await (await fetch('manifest.json')).json();
+const bySlug = new Map(manifest.map(m => [m.slug, m]));
+
+// ------------------------------------------------------------------ renderer
+const cv = document.getElementById('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+scene.environment = envRT.texture;
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+camera.position.set(26, 20, 30);
+const controls = new OrbitControls(camera, cv);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.492;
+controls.minDistance = 3;
+controls.maxDistance = 95;
+controls.target.set(0, 2, 0);
+
+// ------------------------------------------------------------------ lights & sky
+const hemi = new THREE.HemisphereLight(0xdfeaf5, 0x6b6252, 0.55);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+sun.position.set(-22, 34, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 30, bottom: -30, near: 1, far: 110 });
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+scene.add(sun.target);
+const nightLights = [];           // point lights switched on at night
+function addNightLight(x, y, z, color = 0xffb45a, power = 9) {
+  const l = new THREE.PointLight(color, 0, 11, 1.8);
+  l.position.set(x, y, z); scene.add(l); nightLights.push({ l, power });
+}
+let night = false;
+function applySky() {
+  const sky = new THREE.Color(night ? '#0b1020' : '#b7c6d4');
+  scene.background = sky;
+  scene.fog = new THREE.Fog(sky, night ? 40 : 60, night ? 110 : 150);
+  scene.environmentIntensity = night ? 0.16 : 0.42;
+  hemi.intensity = night ? 0.22 : 0.55;
+  hemi.color.set(night ? 0x5a6a9a : 0xdfeaf5);
+  sun.intensity = night ? 0.35 : 2.4;
+  sun.color.set(night ? 0x9fb4ff : 0xfff0d8);
+  for (const { l, power } of nightLights) l.intensity = (night && lightsOn) ? power : 0;
+  for (const m of matBank.values()) {
+    if (m.name === 'paper_lit') m.emissiveIntensity = night ? 2.6 : 0.55;
+    if (m.name === 'paper') m.emissiveIntensity = night ? 0.45 : 0.0;
+  }
+}
+let lightsOn = true;
+
+// ------------------------------------------------------------------ ground
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x8b8779, roughness: 1 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), groundMat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+// river water plane (south-west corner)
+const river = new THREE.Mesh(new THREE.PlaneGeometry(16, 4.8), new THREE.MeshStandardMaterial({
+  color: 0x3f6474, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86 }));
+river.rotation.x = -Math.PI / 2; river.position.set(-16.5, 0.29, 14.9); river.receiveShadow = true; scene.add(river);
+
+// ------------------------------------------------------------------ loading & material sharing
+const loader = new GLTFLoader();
+const glbCache = new Map();
+const matBank = new Map();        // material name -> shared THREE material
+const anims = [];                 // { obj, kind, base, phase }
+const placed = [];                // { slug, x, z, ry, obj }
+
+function shareMaterials(root) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    const m = o.material;
+    const key = m.name || 'unnamed';
+    if (!matBank.has(key)) {
+      m.side = THREE.DoubleSide;
+      if (key === 'paper_lit') { m.emissive = new THREE.Color('#ffb45a'); m.emissiveIntensity = night ? 2.6 : 0.55; }
+      if (key === 'paper') { m.emissive = new THREE.Color('#ffe2a8'); m.emissiveIntensity = 0; }
+      if (key === 'water') { m.transparent = true; m.opacity = 0.82; }
+      matBank.set(key, m);
+    }
+    o.material = matBank.get(key);
+  });
+}
+
+async function place(slug, x, z, ryDeg = 0, y = 0, opts = {}) {
+  const m = bySlug.get(slug);
+  if (!m) { console.warn('missing', slug); return null; }
+  if (!glbCache.has(slug)) glbCache.set(slug, loader.loadAsync(m.file).then(g => g.scene));
+  const proto = await glbCache.get(slug);
+  const obj = proto.clone(true);
+  // cloned meshes share materials by reference; re-map through the bank
+  shareMaterials(obj);
+  obj.position.set(x, y, z);
+  obj.rotation.y = ryDeg * Math.PI / 180;
+  if (opts.scale) obj.scale.setScalar(opts.scale);
+  scene.add(obj);
+  placed.push({ slug, x, z, ry: ryDeg, obj });
+  return obj;
+}
+
+// ------------------------------------------------------------------ layout
+// Street runs along X at z = 0.  North row (z ≈ -3.2) faces +Z (ry = 180),
+// south row (z ≈ +3) faces -Z (ry = 0).  Shrine axis at x = -12 going south.
+const L = [];
+const add = (slug, x, z, ry = 0, y = 0, opts) => L.push([slug, x, z, ry, y, opts]);
+
+// -- street surface: paving slabs down the middle
+for (let i = 0; i < 12; i++) add('stone_paving', -17.6 + i * 3.2, 0.3, (i % 2) * 180);
+// -- north row: three machiya bays, an engawa shop, karahafu entrance, noren shop
+add('machiya_facade', -12.4, -3.4, 180);
+add('machiya_facade', -8.8, -3.4, 180);
+add('machiya_facade', -5.2, -3.4, 180);
+add('engawa', -1.6, -3.2, 180);
+add('karahafu', 1.9, -3.2, 180);
+add('noren', 4.3, -3.0, 180);
+add('kawara_roof', 4.3, -3.0, 180, 2.06);
+add('itabei', 6.9, -3.1, 180);
+add('dobei', 9.6, -3.1, 180);
+add('namako_wall', 12.4, -3.1, 180);
+add('stone_wall', 15.3, -3.1, 180);
+add('kenrinji_fence', 18.2, -3.1, 180);
+// -- north-row shopfront dressing
+add('noren', -12.4, -2.52, 180, 0, { noClip: true });
+add('chochin_stand', -10.6, -2.55, 0);
+add('chochin_stand', -6.9, -2.55, 0);
+add('furin', -10.8, 2.3, -3.0, 0, { hang: true });
+add('furin', -7.2, 2.3, -3.0, 0, { hang: true });
+add('sugidama', -4.4, -2.6, 0);
+add('andon', -0.4, -2.5, 0);
+add('koushi_mado', 7.0, -2.86, 180, 0.0);
+add('mushiko_mado', 9.6, -2.86, 180, 1.0);
+add('shoji_door', 1.9, -2.52, 180);
+add('gas_meter', 3.4, -2.9, 180);
+add('ac_unit', 3.9, -2.75, 180, 1.3);
+add('kanban', 5.9, -2.55, 0);
+add('kusari_doi', -7.0, -2.05, 0);
+// -- garden pocket behind the north wall
+add('pine_tree', 13.4, -6.0, 20);
+add('maple_tree', 16.0, -7.2, -30);
+add('shrub', 12.2, -5.4, 0);
+add('shrub', 15.2, -5.6, 60);
+add('moss_rock', 14.4, -8.4, 10);
+add('bamboo_cluster', 18.6, -7.6, 0);
+add('tobi_ishi', 14.8, -4.9, 70);
+add('shishi_odoshi', 16.9, -4.7, 0);
+add('stone_lantern', 12.6, -8.2, 0);
+add('tsukubai', 17.6, -9.2, 0);
+add('bamboo_cluster', 11.2, -4.6, 40);
+add('shrub', 18.9, -4.9, 120);
+// -- street edge: curb stone + grated gutter, and manhole covers
+for (let i = 0; i < 13; i++) add('curb_drain', -15.2 + i * 2.4, 1.5, 90);
+add('manhole', 3.0, 0.3, 0);
+add('manhole', -10.5, 0.3, 0);
+// -- south row: street furniture along z ≈ +2.7
+add('street_lamp', -9.6, 2.7, 0);
+add('vending_machine', -6.4, 2.75, 0);
+add('bicycle', -4.6, 2.55, 20);
+add('bicycle_rack', -2.8, 2.85, 0);
+add('bicycle', -2.2, 2.6, -14);
+add('maru_post', -0.9, 2.75, 0);
+add('phone_booth', 0.6, 2.9, 0);
+add('fire_hydrant', 1.9, 2.6, 0);
+add('planter_row', 3.4, 2.8, 0);
+add('street_lamp', 5.3, 2.7, 0);
+add('bicycle', 6.4, 2.6, 160);
+add('stone_bollard', -8.0, 1.9, 0);
+add('stone_bollard', -1.9, 1.9, 0);
+add('stone_bollard', 4.5, 1.9, 0);
+add('stone_bollard', 9.0, 1.9, 0);
+add('hand_cart', 8.2, 2.6, -12);
+add('well', 11.2, 3.2, 0);
+add('hinomi_yagura', 15.2, 4.6, 0);
+add('stone_bollard', 13.0, 1.9, 0);
+// -- shrine precinct, south of the street at x = -12
+add('torii', -12, 3.6, 0);
+add('komainu', -13.5, 5.4, 0);
+add('komainu', -10.5, 5.4, 180);
+add('stone_lantern', -13.5, 7.2, 0);
+add('stone_lantern', -10.5, 7.2, 0);
+add('stone_paving', -12, 6.3, 90);
+add('stone_paving', -12, 9.1, 90);
+add('temizuya', -14.8, 9.0, 0);
+add('ema_rack', -9.2, 9.0, 0);
+add('shimenawa', -12, 10.6, 0);
+add('tsukubai', -15.0, 11.4, 30);
+add('jizo', -9.6, 11.6, 0);
+add('gorinto', -8.6, 12.2, 0);
+add('sotoba', -10.6, 12.4, 0);
+add('tobi_ishi', -13.4, 11.9, 15);
+add('stone_bollard', -14.4, 3.0, 0);
+add('stone_bollard', -9.6, 3.0, 0);
+// -- festival corner south-east
+add('yatai', 5.6, 8.2, 25);
+add('mikoshi', 8.9, 8.4, -20);
+add('nobori', 3.2, 7.6, 20);
+add('nobori', 11.2, 7.2, -30);
+add('chochin_string', 7.2, 10.2, 8);
+// -- riverside kawadoko, south-west
+add('kawadoko', -18.2, 14.6, 0);
+
+// night lights near lantern-bearing spots
+[[-10.6, 1.5, -2.6], [-6.9, 1.5, -2.6], [-0.4, 1.0, -2.5], [1.9, 1.8, -2.6], [-9.6, 2.7, 2.7], [5.3, 2.7, 2.7],
+ [-13.5, 1.8, 7.2], [-10.5, 1.8, 7.2], [5.6, 1.6, 8.0], [7.2, 2.2, 10.2], [-18.2, 2.0, 14.3]]
+  .forEach(([x, y, z]) => addNightLight(x, y, z));
+
+const total = L.length;
+let done = 0;
+const barI = document.querySelector('#bar i');
+const loadEl = document.getElementById('load');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (const [slug, x, z, ry, y, opts] of L) {
+  const obj = await place(slug, x, z, ry, y, opts);
+  if (obj) {
+    if (slug === 'furin') anims.push({ obj, kind: 'swing', base: ry, phase: Math.random() * 6.28 });
+    if (slug === 'noren') anims.push({ obj, kind: 'sway', base: ry, phase: Math.random() * 6.28 });
+  }
+  done++;
+  barI.style.width = (done / total * 100).toFixed(0) + '%';
+  if (done % 6 === 0) await sleep(0);   // let the browser paint
+}
+loadEl.classList.add('hide');
+document.getElementById('bar').style.display = 'none';
+
+// ------------------------------------------------------------------ stats
+function stats() {
+  let meshes = 0, tris = 0;
+  scene.traverse(o => { if (o.isMesh) { meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  const distinct = new Set(placed.map(p => p.slug)).size;
+  const bytes = placed.reduce((a, p) => a + (bySlug.get(p.slug)?.bytes || 0), 0);
+  document.getElementById('panel').innerHTML =
+    `<b>${placed.length}</b> 個模型實例，來自 <b>${distinct}</b> 種 GLB（模型庫共 ${manifest.length} 種）<br>` +
+    `場景 <b>${meshes}</b> 個網格、<b>${Math.round(tris).toLocaleString()}</b> 個三角面<br>` +
+    `實例檔案總量約 <b>${(bytes / 1048576).toFixed(1)} MB</b>・材質去重後 <b>${matBank.size}</b> 組<br>` +
+    `操作：左鍵環繞、右鍵平移、滾輪縮放。<a href="preview.html">← 回模型庫</a>`;
+}
+
+// ------------------------------------------------------------------ UI
+const bNight = document.getElementById('bNight'), bRot = document.getElementById('bRot');
+const bTop = document.getElementById('bTop'), bStreet = document.getElementById('bStreet'), bLight = document.getElementById('bLight');
+bNight.onclick = () => { night = !night; bNight.classList.toggle('on', night); applySky(); };
+bRot.onclick = () => { controls.autoRotate = !controls.autoRotate; bRot.classList.toggle('on', controls.autoRotate); };
+bLight.onclick = () => { lightsOn = !lightsOn; bLight.classList.toggle('on', lightsOn); applySky(); };
+function fly(pos, target) {
+  camera.position.set(...pos); controls.target.set(...target); controls.update();
+}
+bTop.onclick = () => fly([2, 44, 26], [0, 0, 2]);
+bStreet.onclick = () => fly([17, 2.2, 0.6], [-6, 2.2, -1.5]);
+controls.autoRotate = true; controls.autoRotateSpeed = 0.35;
+applySky(); stats();
+
+// ------------------------------------------------------------------ loop
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const t = clock.getElapsedTime();
+  for (const a of anims) {
+    if (a.kind === 'swing') { a.obj.rotation.y = a.base + Math.sin(t * 1.7 + a.phase) * 0.25; a.obj.rotation.z = Math.sin(t * 2.3 + a.phase) * 0.03; }
+    if (a.kind === 'sway') { a.obj.rotation.y = a.base + Math.sin(t * 0.9 + a.phase) * 0.05; }
+  }
+  if (night) {
+    const pl = matBank.get('paper_lit');
+    if (pl) pl.emissiveIntensity = 2.45 + 0.18 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 13.1);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  window.__frames = (window.__frames || 0) + 1;
+}
+loop();
+window.__demo = { placed, matBank, scene, camera, controls, renderer };
+window.__ready = true;
+</script>
+</body>
+</html>

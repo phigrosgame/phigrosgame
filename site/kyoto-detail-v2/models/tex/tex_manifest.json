@@ -1,0 +1,278 @@
+{
+ "wood_dark": {
+  "asset": "dark_wooden_planks",
+  "name": "dark_wooden_planks",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/dark_wooden_planks",
+  "diff": "wood_dark_diff.jpg",
+  "tile": 1.6,
+  "tint": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_diff_1k.jpg",
+  "nor": "wood_dark_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wooden_planks/dark_wooden_planks_nor_gl_1k.jpg"
+ },
+ "wood_mid": {
+  "asset": "weathered_brown_planks",
+  "name": "weathered_brown_planks",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/weathered_brown_planks",
+  "diff": "wood_mid_diff.jpg",
+  "tile": 1.6,
+  "tint": [
+   0.96,
+   0.92,
+   0.86
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+  "nor": "wood_mid_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg"
+ },
+ "wood_light": {
+  "asset": "hinoki_planks",
+  "name": "hinoki_planks",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/hinoki_planks",
+  "diff": "wood_light_diff.jpg",
+  "tile": 1.1,
+  "tint": [
+   1.0,
+   0.98,
+   0.94
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hinoki_planks/hinoki_planks_diff_1k.jpg",
+  "nor": "wood_light_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hinoki_planks/hinoki_planks_nor_gl_1k.jpg"
+ },
+ "plaster": {
+  "asset": "painted_plaster_wall",
+  "name": "painted_plaster_wall",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/painted_plaster_wall",
+  "diff": "plaster_diff.jpg",
+  "tile": 2.0,
+  "tint": [
+   1.0,
+   1.0,
+   0.98
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+  "nor": "plaster_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg"
+ },
+ "plaster_warm": {
+  "asset": "white_plaster_rough_01",
+  "name": "white_plaster_rough_01",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/white_plaster_rough_01",
+  "diff": "plaster_warm_diff.jpg",
+  "tile": 2.0,
+  "tint": [
+   1.0,
+   0.91,
+   0.8
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_01/white_plaster_rough_01_diff_1k.jpg",
+  "nor": "plaster_warm_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg"
+ },
+ "tile": {
+  "asset": "grey_roof_tiles_02",
+  "name": "grey_roof_tiles_02",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/grey_roof_tiles_02",
+  "diff": "tile_diff.jpg",
+  "tile": 1.6,
+  "tint": [
+   0.5,
+   0.54,
+   0.61
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_diff_1k.jpg",
+  "nor": "tile_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_nor_gl_1k.jpg"
+ },
+ "tile_dark": {
+  "asset": "grey_roof_tiles_02",
+  "name": "grey_roof_tiles_02",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/grey_roof_tiles_02",
+  "diff": "tile_dark_diff.jpg",
+  "tile": 1.6,
+  "tint": [
+   0.33,
+   0.35,
+   0.4
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_roof_tiles_02/grey_roof_tiles_02_diff_1k.jpg"
+ },
+ "stone": {
+  "asset": "rock_face",
+  "name": "rock_face",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/rock_face",
+  "diff": "stone_diff.jpg",
+  "tile": 1.2,
+  "tint": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_diff_1k.jpg"
+ },
+ "stone_dark": {
+  "asset": "rock_face",
+  "name": "rock_face",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/rock_face",
+  "diff": "stone_dark_diff.jpg",
+  "tile": 1.0,
+  "tint": [
+   0.56,
+   0.57,
+   0.6
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_diff_1k.jpg"
+ },
+ "paving": {
+  "asset": "granite_tile_04",
+  "name": "granite_tile_04",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/granite_tile_04",
+  "diff": "paving_diff.jpg",
+  "tile": 1.8,
+  "tint": [
+   0.96,
+   0.96,
+   0.95
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/granite_tile_04/granite_tile_04_diff_1k.jpg",
+  "nor": "paving_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/granite_tile_04/granite_tile_04_nor_gl_1k.jpg"
+ },
+ "copper": {
+  "asset": "green_metal_rust",
+  "name": "green_metal_rust",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/green_metal_rust",
+  "diff": "copper_diff.jpg",
+  "tile": 1.0,
+  "tint": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/green_metal_rust/green_metal_rust_diff_1k.jpg",
+  "nor": "copper_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/green_metal_rust/green_metal_rust_nor_gl_1k.jpg"
+ },
+ "iron": {
+  "asset": "metal_plate_02",
+  "name": "metal_plate_02",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/metal_plate_02",
+  "diff": "iron_diff.jpg",
+  "tile": 0.8,
+  "tint": [
+   0.42,
+   0.43,
+   0.46
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg"
+ },
+ "steel": {
+  "asset": "metal_plate_02",
+  "name": "metal_plate_02",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/metal_plate_02",
+  "diff": "steel_diff.jpg",
+  "tile": 0.8,
+  "tint": [
+   0.98,
+   1.0,
+   1.04
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg",
+  "nor": "steel_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_nor_gl_1k.jpg"
+ },
+ "bamboo": {
+  "asset": "bamboo_veneer",
+  "name": "bamboo_veneer",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/bamboo_veneer",
+  "diff": "bamboo_diff.jpg",
+  "tile": 0.55,
+  "tint": [
+   1.0,
+   0.96,
+   0.84
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_veneer/bamboo_veneer_diff_1k.jpg",
+  "nor": "bamboo_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bamboo_veneer/bamboo_veneer_nor_gl_1k.jpg"
+ },
+ "red_cloth": {
+  "asset": "crepe_satin",
+  "name": "crepe_satin",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/crepe_satin",
+  "diff": "red_cloth_diff.jpg",
+  "tile": 0.6,
+  "tint": [
+   1.0,
+   0.24,
+   0.2
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/crepe_satin/crepe_satin_diff_1k.jpg"
+ },
+ "vermilion": {
+  "asset": "japanese_cedar_planks",
+  "name": "japanese_cedar_planks",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/japanese_cedar_planks",
+  "diff": "vermilion_diff.jpg",
+  "tile": 0.9,
+  "tint": [
+   1.0,
+   0.4,
+   0.32
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/japanese_cedar_planks/japanese_cedar_planks_diff_1k.jpg",
+  "nor": "vermilion_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/japanese_cedar_planks/japanese_cedar_planks_nor_gl_1k.jpg"
+ },
+ "white": {
+  "asset": "painted_plaster_wall",
+  "name": "painted_plaster_wall",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/painted_plaster_wall",
+  "diff": "white_diff.jpg",
+  "tile": 0.9,
+  "tint": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg"
+ },
+ "moss": {
+  "asset": "mossy_rock",
+  "name": "mossy_rock",
+  "licence": "CC0",
+  "source": "https://polyhaven.com/a/mossy_rock",
+  "diff": "moss_diff.jpg",
+  "tile": 0.8,
+  "tint": [
+   0.92,
+   1.0,
+   0.86
+  ],
+  "diff_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
+  "nor": "moss_nor.jpg",
+  "nor_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg"
+ }
+}

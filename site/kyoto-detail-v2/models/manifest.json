@@ -1,0 +1,1656 @@
+[
+ {
+  "slug": "torii",
+  "label": "明神鳥居",
+  "category": "神社",
+  "file": "glb/torii.glb",
+  "tris": 804,
+  "bytes": 119456,
+  "size": [
+   5.3,
+   4.05,
+   0.48
+  ],
+  "nodes": [
+   "vermilion",
+   "stone_dark",
+   "wood_dark",
+   "tile_dark"
+  ],
+  "mats": [
+   "stone_dark",
+   "tile_dark",
+   "vermilion",
+   "wood_dark"
+  ],
+  "note": "myojin torii, 3.6 m, black kasagi"
+ },
+ {
+  "slug": "komainu",
+  "label": "狛犬",
+  "category": "神社",
+  "file": "glb/komainu.glb",
+  "tris": 3576,
+  "bytes": 121176,
+  "size": [
+   0.92,
+   1.471,
+   1.2
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone_light",
+   "stone"
+  ],
+  "mats": [
+   "stone",
+   "stone_dark",
+   "stone_light"
+  ],
+  "note": "komainu guardian on a plinth (tail curled clear of the back)"
+ },
+ {
+  "slug": "jizo",
+  "label": "地蔵",
+  "category": "神社",
+  "file": "glb/jizo.glb",
+  "tris": 1156,
+  "bytes": 53160,
+  "size": [
+   0.52,
+   0.91,
+   0.48
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "red_cloth"
+  ],
+  "mats": [
+   "red_cloth",
+   "stone",
+   "stone_dark"
+  ],
+  "note": "jizo with a red bib"
+ },
+ {
+  "slug": "gorinto",
+  "label": "五輪塔",
+  "category": "神社",
+  "file": "glb/gorinto.glb",
+  "tris": 848,
+  "bytes": 39380,
+  "size": [
+   0.76,
+   1.715,
+   0.76
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "gold"
+  ],
+  "mats": [
+   "gold",
+   "stone",
+   "stone_dark"
+  ],
+  "note": "five-ring stupa, 1.5 m"
+ },
+ {
+  "slug": "sotoba",
+  "label": "層塔",
+  "category": "神社",
+  "file": "glb/sotoba.glb",
+  "tris": 680,
+  "bytes": 37108,
+  "size": [
+   0.86,
+   1.685,
+   0.86
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone_light",
+   "stone",
+   "gold"
+  ],
+  "mats": [
+   "gold",
+   "stone",
+   "stone_dark",
+   "stone_light"
+  ],
+  "note": "five-tier stone pagoda (sotoba)"
+ },
+ {
+  "slug": "ema_rack",
+  "label": "繪馬掛",
+  "category": "神社",
+  "file": "glb/ema_rack.glb",
+  "tris": 1712,
+  "bytes": 221320,
+  "size": [
+   2.5,
+   2.37,
+   1.135
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "wood_light",
+   "rope"
+  ],
+  "mats": [
+   "rope",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "wood_dark",
+   "wood_light"
+  ],
+  "note": "ema rack with votive plaques and a tiled roof"
+ },
+ {
+  "slug": "temizuya",
+  "label": "手水舎",
+  "category": "神社",
+  "file": "glb/temizuya.glb",
+  "tris": 2608,
+  "bytes": 283620,
+  "size": [
+   2.63,
+   3.1,
+   2.41
+  ],
+  "nodes": [
+   "wood_mid",
+   "stone_dark",
+   "wood_dark",
+   "tile",
+   "tile_dark",
+   "stone",
+   "water",
+   "bamboo"
+  ],
+  "mats": [
+   "bamboo",
+   "stone",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "water",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "temizuya with a stone basin and gabled tile roof"
+ },
+ {
+  "slug": "shimenawa",
+  "label": "注連縄",
+  "category": "神社",
+  "file": "glb/shimenawa.glb",
+  "tris": 940,
+  "bytes": 154176,
+  "size": [
+   2.2,
+   2.355,
+   0.24
+  ],
+  "nodes": [
+   "wood_mid",
+   "stone_dark",
+   "wood_dark",
+   "rope",
+   "white"
+  ],
+  "mats": [
+   "rope",
+   "stone_dark",
+   "white",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "shimenawa: sagging rope, shide papers, straw tassels"
+ },
+ {
+  "slug": "stone_lantern",
+  "label": "石燈籠",
+  "category": "神社",
+  "file": "glb/stone_lantern.glb",
+  "tris": 798,
+  "bytes": 48664,
+  "size": [
+   0.877,
+   2.358,
+   0.877
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "paper_lit"
+  ],
+  "mats": [
+   "paper_lit",
+   "stone",
+   "stone_dark"
+  ],
+  "note": "stone toro lantern with a lit fire box, 2.3 m"
+ },
+ {
+  "slug": "tsukubai",
+  "label": "蹲踞",
+  "category": "庭",
+  "file": "glb/tsukubai.glb",
+  "tris": 2536,
+  "bytes": 112228,
+  "size": [
+   1.44,
+   0.689,
+   1.418
+  ],
+  "nodes": [
+   "stone_light",
+   "stone",
+   "stone_dark",
+   "water",
+   "bamboo"
+  ],
+  "mats": [
+   "bamboo",
+   "stone",
+   "stone_dark",
+   "stone_light",
+   "water"
+  ],
+  "note": "tsukubai stone basin with bamboo spout and ladle"
+ },
+ {
+  "slug": "chochin_stand",
+  "label": "提灯",
+  "category": "街",
+  "file": "glb/chochin_stand.glb",
+  "tris": 952,
+  "bytes": 107620,
+  "size": [
+   1.107,
+   2.06,
+   0.48
+  ],
+  "nodes": [
+   "stone_dark",
+   "wood_dark",
+   "iron",
+   "paper_lit"
+  ],
+  "mats": [
+   "iron",
+   "paper_lit",
+   "stone_dark",
+   "wood_dark"
+  ],
+  "note": "chochin paper lantern on a bracket pole"
+ },
+ {
+  "slug": "andon",
+  "label": "行灯",
+  "category": "街",
+  "file": "glb/andon.glb",
+  "tris": 504,
+  "bytes": 85680,
+  "size": [
+   0.46,
+   1.32,
+   0.46
+  ],
+  "nodes": [
+   "wood_dark",
+   "paper_lit",
+   "iron"
+  ],
+  "mats": [
+   "iron",
+   "paper_lit",
+   "wood_dark"
+  ],
+  "note": "andon floor lamp with lattice sides"
+ },
+ {
+  "slug": "furin",
+  "label": "風鈴",
+  "category": "街",
+  "file": "glb/furin.glb",
+  "tris": 486,
+  "bytes": 90536,
+  "size": [
+   0.24,
+   1.7,
+   0.669
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "iron",
+   "glass",
+   "paper"
+  ],
+  "mats": [
+   "glass",
+   "iron",
+   "paper",
+   "stone_dark",
+   "wood_dark"
+  ],
+  "note": "glass furin wind chime hanging from a timber post"
+ },
+ {
+  "slug": "maru_post",
+  "label": "丸ポスト",
+  "category": "街",
+  "file": "glb/maru_post.glb",
+  "tris": 1716,
+  "bytes": 96252,
+  "size": [
+   0.54,
+   1.48,
+   0.54
+  ],
+  "nodes": [
+   "stone_dark",
+   "vermilion",
+   "iron",
+   "white"
+  ],
+  "mats": [
+   "iron",
+   "stone_dark",
+   "vermilion",
+   "white"
+  ],
+  "note": "round Japanese post box"
+ },
+ {
+  "slug": "phone_booth",
+  "label": "電話亭",
+  "category": "街",
+  "file": "glb/phone_booth.glb",
+  "tris": 192,
+  "bytes": 108780,
+  "size": [
+   1.0,
+   2.53,
+   1.0
+  ],
+  "nodes": [
+   "stone_dark",
+   "steel",
+   "glass",
+   "vermilion",
+   "iron",
+   "wood_mid"
+  ],
+  "mats": [
+   "glass",
+   "iron",
+   "steel",
+   "stone_dark",
+   "vermilion",
+   "wood_mid"
+  ],
+  "note": "phone booth with glass walls and a red roof cap"
+ },
+ {
+  "slug": "fire_hydrant",
+  "label": "消火栓",
+  "category": "街",
+  "file": "glb/fire_hydrant.glb",
+  "tris": 728,
+  "bytes": 72436,
+  "size": [
+   0.45,
+   1.055,
+   0.351
+  ],
+  "nodes": [
+   "stone_dark",
+   "vermilion",
+   "iron",
+   "white"
+  ],
+  "mats": [
+   "iron",
+   "stone_dark",
+   "vermilion",
+   "white"
+  ],
+  "note": "fire hydrant"
+ },
+ {
+  "slug": "bicycle_rack",
+  "label": "駐輪場",
+  "category": "街",
+  "file": "glb/bicycle_rack.glb",
+  "tris": 1272,
+  "bytes": 75348,
+  "size": [
+   1.9,
+   0.815,
+   0.384
+  ],
+  "nodes": [
+   "stone_dark",
+   "steel"
+  ],
+  "mats": [
+   "steel",
+   "stone_dark"
+  ],
+  "note": "three-bay steel bicycle rack"
+ },
+ {
+  "slug": "planter_row",
+  "label": "植木鉢",
+  "category": "街",
+  "file": "glb/planter_row.glb",
+  "tris": 828,
+  "bytes": 279540,
+  "size": [
+   2.022,
+   0.856,
+   0.649
+  ],
+  "nodes": [
+   "stone_light",
+   "stone_dark",
+   "moss",
+   "shrub",
+   "pine"
+  ],
+  "mats": [
+   "moss",
+   "pine",
+   "shrub",
+   "stone_dark",
+   "stone_light"
+  ],
+  "note": "row of three potted plants with leaf cards"
+ },
+ {
+  "slug": "well",
+  "label": "井戶",
+  "category": "街",
+  "file": "glb/well.glb",
+  "tris": 2896,
+  "bytes": 322012,
+  "size": [
+   2.13,
+   2.8,
+   1.81
+  ],
+  "nodes": [
+   "stone",
+   "water",
+   "stone_dark",
+   "wood_mid",
+   "wood_dark",
+   "wood_light",
+   "iron",
+   "rope",
+   "tile",
+   "tile_dark"
+  ],
+  "mats": [
+   "iron",
+   "rope",
+   "stone",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "water",
+   "wood_dark",
+   "wood_light",
+   "wood_mid"
+  ],
+  "note": "roofed well with windlass, rope and bucket"
+ },
+ {
+  "slug": "hinomi_yagura",
+  "label": "火の見櫓",
+  "category": "街",
+  "file": "glb/hinomi_yagura.glb",
+  "tris": 2872,
+  "bytes": 314548,
+  "size": [
+   2.33,
+   7.08,
+   2.01
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "wood_mid",
+   "copper",
+   "iron",
+   "tile",
+   "tile_dark"
+  ],
+  "mats": [
+   "copper",
+   "iron",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "fire lookout tower (hinomi-yagura) with bell and tiled roof"
+ },
+ {
+  "slug": "hand_cart",
+  "label": "大八車",
+  "category": "街",
+  "file": "glb/hand_cart.glb",
+  "tris": 1604,
+  "bytes": 186684,
+  "size": [
+   2.82,
+   1.172,
+   2.03
+  ],
+  "nodes": [
+   "wood_dark",
+   "wood_light",
+   "wood_mid",
+   "iron",
+   "rope"
+  ],
+  "mats": [
+   "iron",
+   "rope",
+   "wood_dark",
+   "wood_light",
+   "wood_mid"
+  ],
+  "note": "two-wheeled hand cart (daihachiguruma) with a crate load"
+ },
+ {
+  "slug": "sugidama",
+  "label": "杉玉與酒樽",
+  "category": "街",
+  "file": "glb/sugidama.glb",
+  "tris": 960,
+  "bytes": 225280,
+  "size": [
+   0.908,
+   2.495,
+   0.961
+  ],
+  "nodes": [
+   "wood_mid",
+   "rope",
+   "wood_dark",
+   "paper",
+   "iron",
+   "pine"
+  ],
+  "mats": [
+   "iron",
+   "paper",
+   "pine",
+   "rope",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "sake barrel and cedar ball (sugidama)"
+ },
+ {
+  "slug": "bicycle",
+  "label": "自行車",
+  "category": "街",
+  "file": "glb/bicycle.glb",
+  "tris": 2260,
+  "bytes": 120548,
+  "size": [
+   1.795,
+   1.069,
+   0.718
+  ],
+  "nodes": [
+   "iron",
+   "steel",
+   "vermilion"
+  ],
+  "mats": [
+   "iron",
+   "steel",
+   "vermilion"
+  ],
+  "note": "city bicycle (mamachari) with basket and kickstand"
+ },
+ {
+  "slug": "vending_machine",
+  "label": "自動販賣機",
+  "category": "街",
+  "file": "glb/vending_machine.glb",
+  "tris": 1020,
+  "bytes": 130400,
+  "size": [
+   1.04,
+   2.13,
+   0.809
+  ],
+  "nodes": [
+   "stone_dark",
+   "white",
+   "paper_lit",
+   "steel",
+   "vermilion",
+   "copper",
+   "gold",
+   "iron"
+  ],
+  "mats": [
+   "copper",
+   "gold",
+   "iron",
+   "paper_lit",
+   "steel",
+   "stone_dark",
+   "vermilion",
+   "white"
+  ],
+  "note": "vending machine with a lit product window"
+ },
+ {
+  "slug": "ac_unit",
+  "label": "冷氣室外機",
+  "category": "街",
+  "file": "glb/ac_unit.glb",
+  "tris": 1388,
+  "bytes": 79892,
+  "size": [
+   0.987,
+   1.096,
+   0.665
+  ],
+  "nodes": [
+   "iron",
+   "white",
+   "steel"
+  ],
+  "mats": [
+   "iron",
+   "steel",
+   "white"
+  ],
+  "note": "outdoor AC compressor unit with fan grille and pipes"
+ },
+ {
+  "slug": "gas_meter",
+  "label": "瓦斯表",
+  "category": "街",
+  "file": "glb/gas_meter.glb",
+  "tris": 848,
+  "bytes": 97088,
+  "size": [
+   0.331,
+   1.733,
+   0.262
+  ],
+  "nodes": [
+   "stone_dark",
+   "steel",
+   "white",
+   "glass",
+   "iron",
+   "copper"
+  ],
+  "mats": [
+   "copper",
+   "glass",
+   "iron",
+   "steel",
+   "stone_dark",
+   "white"
+  ],
+  "note": "wall gas meter with riser pipes and dial"
+ },
+ {
+  "slug": "street_lamp",
+  "label": "行燈路燈",
+  "category": "街",
+  "file": "glb/street_lamp.glb",
+  "tris": 630,
+  "bytes": 100096,
+  "size": [
+   0.509,
+   3.265,
+   0.509
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "wood_dark",
+   "paper_lit",
+   "tile_dark"
+  ],
+  "mats": [
+   "paper_lit",
+   "stone",
+   "stone_dark",
+   "tile_dark",
+   "wood_dark"
+  ],
+  "note": "andon-style street lamp on a timber post"
+ },
+ {
+  "slug": "kanban",
+  "label": "木招牌",
+  "category": "街",
+  "file": "glb/kanban.glb",
+  "tris": 140,
+  "bytes": 143588,
+  "size": [
+   0.8,
+   2.27,
+   0.2
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "sign",
+   "wood_mid",
+   "tile_dark"
+  ],
+  "mats": [
+   "sign",
+   "stone_dark",
+   "tile_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "standing wooden kanban sign with a painted character"
+ },
+ {
+  "slug": "stone_bollard",
+  "label": "車止石柱",
+  "category": "街",
+  "file": "glb/stone_bollard.glb",
+  "tris": 444,
+  "bytes": 35540,
+  "size": [
+   0.4,
+   0.823,
+   0.4
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "white"
+  ],
+  "mats": [
+   "stone",
+   "stone_dark",
+   "white"
+  ],
+  "note": "stone bollard with a reflective band"
+ },
+ {
+  "slug": "chochin_string",
+  "label": "提灯串",
+  "category": "祭",
+  "file": "glb/chochin_string.glb",
+  "tris": 1726,
+  "bytes": 140896,
+  "size": [
+   4.1,
+   2.75,
+   0.4
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "rope",
+   "iron",
+   "paper_lit"
+  ],
+  "mats": [
+   "iron",
+   "paper_lit",
+   "rope",
+   "stone_dark",
+   "wood_dark"
+  ],
+  "note": "string of five paper lanterns between two poles"
+ },
+ {
+  "slug": "nobori",
+  "label": "幟旗",
+  "category": "祭",
+  "file": "glb/nobori.glb",
+  "tris": 192,
+  "bytes": 51152,
+  "size": [
+   0.91,
+   3.4,
+   0.34
+  ],
+  "nodes": [
+   "stone_dark",
+   "bamboo",
+   "red_cloth",
+   "white",
+   "rope"
+  ],
+  "mats": [
+   "bamboo",
+   "red_cloth",
+   "rope",
+   "stone_dark",
+   "white"
+  ],
+  "note": "nobori festival banner on a bamboo pole"
+ },
+ {
+  "slug": "kusari_doi",
+  "label": "鎖樋",
+  "category": "街",
+  "file": "glb/kusari_doi.glb",
+  "tris": 1392,
+  "bytes": 93328,
+  "size": [
+   0.9,
+   2.455,
+   0.72
+  ],
+  "nodes": [
+   "copper",
+   "stone",
+   "water"
+  ],
+  "mats": [
+   "copper",
+   "stone",
+   "water"
+  ],
+  "note": "copper rain chain from an eave gutter into a stone basin"
+ },
+ {
+  "slug": "curb_drain",
+  "label": "路緣石與側溝",
+  "category": "街",
+  "file": "glb/curb_drain.glb",
+  "tris": 240,
+  "bytes": 38760,
+  "size": [
+   0.532,
+   0.152,
+   2.4
+  ],
+  "nodes": [
+   "stone",
+   "stone_dark",
+   "iron"
+  ],
+  "mats": [
+   "iron",
+   "stone",
+   "stone_dark"
+  ],
+  "note": "curb stone and grated gutter channel"
+ },
+ {
+  "slug": "manhole",
+  "label": "井蓋",
+  "category": "街",
+  "file": "glb/manhole.glb",
+  "tris": 1384,
+  "bytes": 70420,
+  "size": [
+   0.8,
+   0.075,
+   0.8
+  ],
+  "nodes": [
+   "stone_dark",
+   "iron"
+  ],
+  "mats": [
+   "iron",
+   "stone_dark"
+  ],
+  "note": "cast-iron manhole cover with concentric rings and radial bars"
+ },
+ {
+  "slug": "kenrinji_fence",
+  "label": "建仁寺垣",
+  "category": "構法",
+  "file": "glb/kenrinji_fence.glb",
+  "tris": 1372,
+  "bytes": 141728,
+  "size": [
+   2.49,
+   1.7,
+   0.2
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "bamboo",
+   "rope"
+  ],
+  "mats": [
+   "bamboo",
+   "rope",
+   "stone_dark",
+   "wood_dark"
+  ],
+  "note": "kenrinji bamboo fence with bamboo rails and cap"
+ },
+ {
+  "slug": "namako_wall",
+  "label": "海鼠壁",
+  "category": "構法",
+  "file": "glb/namako_wall.glb",
+  "tris": 748,
+  "bytes": 103492,
+  "size": [
+   2.52,
+   2.361,
+   0.3
+  ],
+  "nodes": [
+   "stone_dark",
+   "plaster",
+   "tile_dark"
+  ],
+  "mats": [
+   "plaster",
+   "stone_dark",
+   "tile_dark"
+  ],
+  "note": "namako-kabe wall with raised diagonal tiles and tile coping"
+ },
+ {
+  "slug": "dobei",
+  "label": "土塀",
+  "category": "構法",
+  "file": "glb/dobei.glb",
+  "tris": 420,
+  "bytes": 224184,
+  "size": [
+   2.78,
+   2.39,
+   0.52
+  ],
+  "nodes": [
+   "stone_dark",
+   "plaster_warm",
+   "plaster",
+   "tile",
+   "wood_dark",
+   "tile_dark"
+  ],
+  "mats": [
+   "plaster",
+   "plaster_warm",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "wood_dark"
+  ],
+  "note": "earthen plaster wall (dobei) with tiled coping"
+ },
+ {
+  "slug": "karahafu",
+  "label": "唐破風",
+  "category": "構法",
+  "file": "glb/karahafu.glb",
+  "tris": 1088,
+  "bytes": 213728,
+  "size": [
+   2.1,
+   2.565,
+   1.485
+  ],
+  "nodes": [
+   "wood_dark",
+   "wood_mid",
+   "copper",
+   "tile_dark",
+   "gold",
+   "stone_dark",
+   "plaster"
+  ],
+  "mats": [
+   "copper",
+   "gold",
+   "plaster",
+   "stone_dark",
+   "tile_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "karahafu curved gable entrance with copper roof"
+ },
+ {
+  "slug": "hisashi",
+  "label": "庇",
+  "category": "構法",
+  "file": "glb/hisashi.glb",
+  "tris": 1640,
+  "bytes": 300744,
+  "size": [
+   2.54,
+   2.9,
+   1.175
+  ],
+  "nodes": [
+   "plaster",
+   "wood_dark",
+   "stone_dark",
+   "paper_lit",
+   "wood_mid",
+   "tile",
+   "copper",
+   "tile_dark"
+  ],
+  "mats": [
+   "copper",
+   "paper_lit",
+   "plaster",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "hisashi pent roof attached to a plaster wall with rafters and gutter"
+ },
+ {
+  "slug": "machiya_facade",
+  "label": "町家立面",
+  "category": "構法",
+  "file": "glb/machiya_facade.glb",
+  "tris": 11428,
+  "bytes": 728156,
+  "size": [
+   4.26,
+   5.817,
+   2.94
+  ],
+  "nodes": [
+   "stone_dark",
+   "plaster",
+   "wood_dark",
+   "wood_mid",
+   "paper_lit",
+   "bamboo",
+   "rope",
+   "iron",
+   "red_cloth",
+   "white",
+   "tile",
+   "copper",
+   "tile_dark",
+   "plaster_warm"
+  ],
+  "mats": [
+   "bamboo",
+   "copper",
+   "iron",
+   "paper_lit",
+   "plaster",
+   "plaster_warm",
+   "red_cloth",
+   "rope",
+   "stone_dark",
+   "tile",
+   "tile_dark",
+   "white",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "machiya bay: degoshi lattice shopfront, inuyarai, noren door, hisashi, mushiko-mado, kawara roof"
+ },
+ {
+  "slug": "koushi_mado",
+  "label": "格子窗",
+  "category": "構法",
+  "file": "glb/koushi_mado.glb",
+  "tris": 576,
+  "bytes": 123380,
+  "size": [
+   1.6,
+   2.045,
+   0.25
+  ],
+  "nodes": [
+   "plaster_warm",
+   "wood_dark",
+   "paper_lit"
+  ],
+  "mats": [
+   "paper_lit",
+   "plaster_warm",
+   "wood_dark"
+  ],
+  "note": "koushi lattice window with paper back and transom"
+ },
+ {
+  "slug": "mushiko_mado",
+  "label": "虫籠窓",
+  "category": "構法",
+  "file": "glb/mushiko_mado.glb",
+  "tris": 168,
+  "bytes": 113272,
+  "size": [
+   1.56,
+   1.24,
+   0.26
+  ],
+  "nodes": [
+   "plaster",
+   "plaster_warm",
+   "iron",
+   "tile_dark"
+  ],
+  "mats": [
+   "iron",
+   "plaster",
+   "plaster_warm",
+   "tile_dark"
+  ],
+  "note": "mushiko-mado plaster window with thick frame and slits"
+ },
+ {
+  "slug": "noren",
+  "label": "暖簾",
+  "category": "構法",
+  "file": "glb/noren.glb",
+  "tris": 424,
+  "bytes": 138920,
+  "size": [
+   1.86,
+   2.12,
+   0.21
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "wood_mid",
+   "red_cloth",
+   "white",
+   "bamboo"
+  ],
+  "mats": [
+   "bamboo",
+   "red_cloth",
+   "stone_dark",
+   "white",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "shop entrance with a split noren curtain"
+ },
+ {
+  "slug": "shoji_door",
+  "label": "大戶",
+  "category": "構法",
+  "file": "glb/shoji_door.glb",
+  "tris": 480,
+  "bytes": 140712,
+  "size": [
+   1.16,
+   2.1,
+   0.16
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "wood_mid",
+   "paper_lit",
+   "iron"
+  ],
+  "mats": [
+   "iron",
+   "paper_lit",
+   "stone_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "sliding timber door with lattice hatch and ring pull"
+ },
+ {
+  "slug": "engawa",
+  "label": "緣側",
+  "category": "構法",
+  "file": "glb/engawa.glb",
+  "tris": 2208,
+  "bytes": 350408,
+  "size": [
+   2.906,
+   2.696,
+   1.916
+  ],
+  "nodes": [
+   "wood_light",
+   "wood_mid",
+   "wood_dark",
+   "stone_dark",
+   "tile",
+   "copper",
+   "plaster",
+   "paper_lit",
+   "stone"
+  ],
+  "mats": [
+   "copper",
+   "paper_lit",
+   "plaster",
+   "stone",
+   "stone_dark",
+   "tile",
+   "wood_dark",
+   "wood_light",
+   "wood_mid"
+  ],
+  "note": "engawa veranda with shoji, pent roof and stepping stone"
+ },
+ {
+  "slug": "kawara_roof",
+  "label": "瓦屋頂",
+  "category": "構法",
+  "file": "glb/kawara_roof.glb",
+  "tris": 2852,
+  "bytes": 279836,
+  "size": [
+   3.18,
+   1.022,
+   2.13
+  ],
+  "nodes": [
+   "tile",
+   "wood_dark",
+   "copper",
+   "tile_dark",
+   "wood_mid"
+  ],
+  "mats": [
+   "copper",
+   "tile",
+   "tile_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "kawara roof module: two slopes, ridge cap, onigawara, gable boards"
+ },
+ {
+  "slug": "itabei",
+  "label": "板塀",
+  "category": "構法",
+  "file": "glb/itabei.glb",
+  "tris": 444,
+  "bytes": 138368,
+  "size": [
+   2.5,
+   1.942,
+   0.28
+  ],
+  "nodes": [
+   "wood_dark",
+   "stone_dark",
+   "wood_mid",
+   "tile_dark"
+  ],
+  "mats": [
+   "stone_dark",
+   "tile_dark",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "board fence (itabei) with battens and tiled cap"
+ },
+ {
+  "slug": "stone_wall",
+  "label": "石垣",
+  "category": "構法",
+  "file": "glb/stone_wall.glb",
+  "tris": 600,
+  "bytes": 138512,
+  "size": [
+   2.643,
+   1.544,
+   0.687
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "moss"
+  ],
+  "mats": [
+   "moss",
+   "stone",
+   "stone_dark"
+  ],
+  "note": "rubble stone wall with cap stones and mossy joints"
+ },
+ {
+  "slug": "stone_paving",
+  "label": "石畳",
+  "category": "街",
+  "file": "glb/stone_paving.glb",
+  "tris": 432,
+  "bytes": 130740,
+  "size": [
+   3.204,
+   0.187,
+   2.8
+  ],
+  "nodes": [
+   "moss",
+   "stone",
+   "stone_light",
+   "stone_dark"
+  ],
+  "mats": [
+   "moss",
+   "stone",
+   "stone_dark",
+   "stone_light"
+  ],
+  "note": "stone paving slab patch with curb stones and mossy joints"
+ },
+ {
+  "slug": "shishi_odoshi",
+  "label": "鹿威し",
+  "category": "庭",
+  "file": "glb/shishi_odoshi.glb",
+  "tris": 856,
+  "bytes": 153404,
+  "size": [
+   2.115,
+   0.927,
+   0.985
+  ],
+  "nodes": [
+   "stone_dark",
+   "moss",
+   "bamboo",
+   "water",
+   "stone"
+  ],
+  "mats": [
+   "bamboo",
+   "moss",
+   "stone",
+   "stone_dark",
+   "water"
+  ],
+  "note": "shishi-odoshi bamboo water rocker on a pivot"
+ },
+ {
+  "slug": "tobi_ishi",
+  "label": "飛石",
+  "category": "庭",
+  "file": "glb/tobi_ishi.glb",
+  "tris": 932,
+  "bytes": 146120,
+  "size": [
+   1.7,
+   0.166,
+   2.908
+  ],
+  "nodes": [
+   "stone_light",
+   "stone_dark",
+   "moss",
+   "stone"
+  ],
+  "mats": [
+   "moss",
+   "stone",
+   "stone_dark",
+   "stone_light"
+  ],
+  "note": "irregular stepping stones (tobi-ishi) on raked gravel"
+ },
+ {
+  "slug": "kawadoko",
+  "label": "川床",
+  "category": "川",
+  "file": "glb/kawadoko.glb",
+  "tris": 2324,
+  "bytes": 296712,
+  "size": [
+   4.015,
+   2.521,
+   3.6
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "water",
+   "wood_light",
+   "wood_dark",
+   "copper",
+   "wood_mid",
+   "bamboo",
+   "red_cloth",
+   "white",
+   "paper_lit",
+   "tile_dark",
+   "rope"
+  ],
+  "mats": [
+   "bamboo",
+   "copper",
+   "paper_lit",
+   "red_cloth",
+   "rope",
+   "stone",
+   "stone_dark",
+   "tile_dark",
+   "water",
+   "white",
+   "wood_dark",
+   "wood_light",
+   "wood_mid"
+  ],
+  "note": "kawadoko riverside dining deck on stilts with tatami, tables and lanterns"
+ },
+ {
+  "slug": "pine_tree",
+  "label": "松樹",
+  "category": "庭",
+  "file": "glb/pine_tree.glb",
+  "tris": 2476,
+  "bytes": 209320,
+  "size": [
+   2.869,
+   3.88,
+   2.19
+  ],
+  "nodes": [
+   "wood_dark",
+   "pine"
+  ],
+  "mats": [
+   "pine",
+   "wood_dark"
+  ],
+  "note": "japanese black pine with layered foliage pads"
+ },
+ {
+  "slug": "maple_tree",
+  "label": "楓樹",
+  "category": "庭",
+  "file": "glb/maple_tree.glb",
+  "tris": 1820,
+  "bytes": 147672,
+  "size": [
+   2.485,
+   3.392,
+   2.293
+  ],
+  "nodes": [
+   "wood_dark",
+   "maple"
+  ],
+  "mats": [
+   "maple",
+   "wood_dark"
+  ],
+  "note": "japanese maple with red-orange leaf cards"
+ },
+ {
+  "slug": "moss_rock",
+  "label": "苔石",
+  "category": "庭",
+  "file": "glb/moss_rock.glb",
+  "tris": 1000,
+  "bytes": 206080,
+  "size": [
+   1.9,
+   1.182,
+   1.852
+  ],
+  "nodes": [
+   "stone_dark",
+   "stone",
+   "moss",
+   "shrub"
+  ],
+  "mats": [
+   "moss",
+   "shrub",
+   "stone",
+   "stone_dark"
+  ],
+  "note": "moss-covered garden boulder group"
+ },
+ {
+  "slug": "shrub",
+  "label": "灌木",
+  "category": "庭",
+  "file": "glb/shrub.glb",
+  "tris": 578,
+  "bytes": 232160,
+  "size": [
+   1.138,
+   1.09,
+   1.042
+  ],
+  "nodes": [
+   "moss",
+   "shrub",
+   "wood_dark"
+  ],
+  "mats": [
+   "moss",
+   "shrub",
+   "wood_dark"
+  ],
+  "note": "rounded garden shrub with leaf cards"
+ },
+ {
+  "slug": "bamboo_cluster",
+  "label": "竹叢",
+  "category": "庭",
+  "file": "glb/bamboo_cluster.glb",
+  "tris": 4916,
+  "bytes": 433596,
+  "size": [
+   2.391,
+   5.445,
+   2.545
+  ],
+  "nodes": [
+   "moss",
+   "bamboo",
+   "wood_dark",
+   "pine"
+  ],
+  "mats": [
+   "bamboo",
+   "moss",
+   "pine",
+   "wood_dark"
+  ],
+  "note": "bamboo grove clump with nodes and leaf cards"
+ },
+ {
+  "slug": "yatai",
+  "label": "屋台",
+  "category": "祭",
+  "file": "glb/yatai.glb",
+  "tris": 3572,
+  "bytes": 316636,
+  "size": [
+   3.16,
+   3.142,
+   2.24
+  ],
+  "nodes": [
+   "wood_mid",
+   "wood_light",
+   "wood_dark",
+   "iron",
+   "red_cloth",
+   "white",
+   "bamboo",
+   "copper",
+   "vermilion",
+   "gold",
+   "paper_lit",
+   "paper"
+  ],
+  "mats": [
+   "bamboo",
+   "copper",
+   "gold",
+   "iron",
+   "paper",
+   "paper_lit",
+   "red_cloth",
+   "vermilion",
+   "white",
+   "wood_dark",
+   "wood_light",
+   "wood_mid"
+  ],
+  "note": "yatai festival stall cart with striped canopy, goods and lanterns"
+ },
+ {
+  "slug": "mikoshi",
+  "label": "神輿",
+  "category": "祭",
+  "file": "glb/mikoshi.glb",
+  "tris": 3940,
+  "bytes": 264016,
+  "size": [
+   3.18,
+   1.814,
+   1.43
+  ],
+  "nodes": [
+   "wood_dark",
+   "gold",
+   "wood_mid",
+   "vermilion",
+   "paper_lit",
+   "tile_dark"
+  ],
+  "mats": [
+   "gold",
+   "paper_lit",
+   "tile_dark",
+   "vermilion",
+   "wood_dark",
+   "wood_mid"
+  ],
+  "note": "mikoshi portable shrine: poles, railing, lattice body, gold-ridged roof"
+ }
+]

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>京都細節版・模型庫</title>
+<link rel="icon" href="data:,">
+<style>
+#tools{display:flex;gap:8px;align-items:center;padding:0 20px 10px;flex-wrap:wrap}
+#tools input,#tools select{background:#1e2029;color:#e9e4d8;border:1px solid #2e313d;border-radius:8px;padding:7px 10px;font:inherit;font-size:13px}
+#tools input{flex:1;min-width:160px;max-width:280px}
+#count{font-size:12px;color:#8f8b80}
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:#14151a;color:#e9e4d8;font-family:"Noto Sans TC",system-ui,sans-serif}
+  header{padding:18px 20px 8px}
+  h1{margin:0 0 4px;font-size:20px;font-weight:600;letter-spacing:.04em}
+  header p{margin:0;font-size:13px;color:#9a958a;line-height:1.6}
+  #bar{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px}
+  #bar button{background:#22242c;color:#cfc9bb;border:1px solid #33363f;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}
+  #bar button.on{background:#b5342a;border-color:#b5342a;color:#fff}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:6px 20px 24px}
+  .card{background:#1c1e25;border:1px solid #2a2d36;border-radius:10px;overflow:hidden;cursor:pointer;transition:border-color .15s}
+  .card:hover{border-color:#b5342a}
+  .card img{display:block;width:100%;aspect-ratio:1/1;background:#1c1e25}
+  .meta{padding:7px 9px 9px}
+  .meta b{display:block;font-size:13px;font-weight:600}
+  .meta span{display:block;font-size:11px;color:#8b867b;margin-top:2px}
+  #view{position:fixed;inset:0;background:#101116;display:none;flex-direction:column}
+  #view.on{display:flex}
+  #cv{flex:1;min-height:0;width:100%;display:block;touch-action:none}
+  #hud{position:absolute;left:14px;top:12px;font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none}
+  #hud small{color:#a09a8c}
+  #back{position:absolute;right:12px;top:10px;background:#22242c;color:#e9e4d8;border:1px solid #3a3d47;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+  #opts{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+  #opts button{background:#22242c;color:#cfc9bb;border:1px solid #3a3d47;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
+  #opts button.on{background:#b5342a;border-color:#b5342a;color:#fff}
+  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9a958a;font-size:14px;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <h1>京都細節版・模型庫</h1>
+  <p id="sub">程序化生成的 GLB 模型，每件以材質分節點，可直接用 GLTFLoader 放進街景。<a href="demo.html" style="color:#ffb45a">→ 看街區整合示範</a></p>
+</header>
+<div id="bar"></div>
+<div id="tools"><input id="q" type="search" placeholder="搜尋名稱、slug 或分類"><select id="sort"><option value="cat">分類順序</option><option value="tris">面數（多→少）</option><option value="size">檔案大小（大→小）</option><option value="name">名稱</option></select><span id="count"></span></div>
+<div id="grid"></div>
+<div id="view">
+  <canvas id="cv"></canvas>
+  <div id="hud"></div>
+  <button id="back">返回</button>
+  <div id="opts"><button id="bWire">線框</button><button id="bSpin" class="on">自轉</button><button id="bNight">夜間</button></div>
+  <div id="loading"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const Q = new URLSearchParams(location.search);
+const list = await (await fetch('manifest.json')).json();
+const cats = ['全部', ...new Set(list.map(m => m.category))];
+let curCat = '全部';
+const bar = document.getElementById('bar'), grid = document.getElementById('grid');
+for (const c of cats) {
+  const b = document.createElement('button'); b.textContent = c; if (c === curCat) b.className = 'on';
+  b.onclick = () => { curCat = c; [...bar.children].forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  bar.appendChild(b);
+}
+const qEl = document.getElementById('q'), sortEl = document.getElementById('sort'), countEl = document.getElementById('count');
+qEl.oninput = draw; sortEl.onchange = draw;
+const SORTS = { tris: (a, b) => b.tris - a.tris, size: (a, b) => b.bytes - a.bytes, name: (a, b) => a.label.localeCompare(b.label, 'zh-Hant') };
+function draw() {
+  grid.innerHTML = '';
+  const q = qEl.value.trim().toLowerCase();
+  let rows = list.filter(m => (curCat === '全部' || m.category === curCat) &&
+    (!q || m.label.toLowerCase().includes(q) || m.slug.includes(q) || m.category.includes(q)));
+  if (SORTS[sortEl.value]) rows = rows.slice().sort(SORTS[sortEl.value]);
+  countEl.textContent = `顯示 ${rows.length} / ${list.length} 件`;
+  for (const m of rows) {
+    const d = document.createElement('div'); d.className = 'card';
+    d.innerHTML = `<img loading="lazy" src="thumbs/${m.slug}.png" alt="${m.label}"><div class="meta"><b>${m.label}</b><span>${m.category}・${m.tris} 面・${(m.bytes/1024).toFixed(0)} KB</span></div>`;
+    d.onclick = () => openModel(m.slug);
+    grid.appendChild(d);
+  }
+}
+draw();
+
+// ---------- shared renderer
+const cv = document.getElementById('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+
+const view = document.getElementById('view'), hud = document.getElementById('hud'), loading = document.getElementById('loading');
+const loader = new GLTFLoader();
+const cache = new Map();
+let cur = null, wire = false, spin = true, night = false, controls;
+
+function makeStage(nightMode) {
+  const scene = new THREE.Scene();
+  const sky = new THREE.Color(nightMode ? '#0c1222' : '#b9c7d2');
+  scene.background = sky;
+  scene.fog = new THREE.Fog(sky, 18, 46);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = nightMode ? 0.25 : 0.45;
+  const hemi = new THREE.HemisphereLight(nightMode ? 0x5a6a9a : 0xdfeaf5, nightMode ? 0x1a1a20 : 0x6b6252, nightMode ? 0.35 : 0.55);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(nightMode ? 0x9fb4ff : 0xfff0d8, nightMode ? 0.9 : 2.2);
+  sun.position.set(5, 8, 4); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  const c = sun.shadow.camera; c.left = -6; c.right = 6; c.top = 6; c.bottom = -6; c.near = 0.5; c.far = 30;
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: nightMode ? 0x1c1f2a : 0x8f8a7c, roughness: 0.95 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  // grid of stone pavers
+  const g = new THREE.GridHelper(24, 24, nightMode ? 0x2c3346 : 0x7c7668, nightMode ? 0x2c3346 : 0x9c9688);
+  g.position.y = 0.002; g.material.opacity = 0.35; g.material.transparent = true; scene.add(g);
+  return { scene, sun };
+}
+let stage = makeStage(false);
+
+function loadGLB(url) {
+  if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
+  return cache.get(url);
+}
+function prep(root) {
+  root.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m.name === 'paper_lit') { m.emissive = new THREE.Color('#ffb85c'); m.emissiveIntensity = night ? 2.2 : 0.6; }
+        if (m.name === 'paper') { m.emissive = new THREE.Color('#ffe2a8'); m.emissiveIntensity = night ? 0.5 : 0.0; }
+        if (m.name === 'water') { m.transparent = true; m.opacity = 0.8; }
+        m.side = THREE.DoubleSide;
+      }
+    }
+  });
+  return root;
+}
+async function openModel(slug) {
+  const m = list.find(x => x.slug === slug); if (!m) return;
+  view.classList.add('on'); loading.textContent = '載入中…'; loading.style.display = 'flex';
+  const gltf = await loadGLB(m.file);
+  if (cur) { stage.scene.remove(cur); cur = null; }
+  cur = prep(gltf.scene);
+  const box = new THREE.Box3().setFromObject(cur);
+  const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+  const R = Math.max(size.x, size.y, size.z) * 0.5;
+  cur.position.set(-ctr.x, -box.min.y, -ctr.z);
+  stage.scene.add(cur);
+  stage.sun.target.position.set(0, size.y * 0.4, 0); stage.scene.add(stage.sun.target);
+  stage.sun.position.set(R * 2.2, R * 3.2 + 1, R * 1.8);
+  const cam = cameraFor(R);
+  controls.target.set(0, Math.min(size.y * 0.45, R), 0);
+  hud.innerHTML = `<b>${m.label}</b> <small>${m.slug}</small><br><small>${m.category}・${m.tris} 面・${(m.bytes / 1024).toFixed(1)} kB・${m.size.map(v => v.toFixed(2)).join(' × ')} m</small>`;
+  loading.style.display = 'none';
+  location.hash = slug;
+  window.__cur = m.slug;
+}
+let camera;
+function cameraFor(R) {
+  if (!camera) { camera = new THREE.PerspectiveCamera(38, 1, 0.02, 200); controls = new OrbitControls(camera, cv); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; }
+  camera.position.set(R * 1.9, R * 1.35 + 0.3, -R * 2.3);
+  camera.near = Math.max(0.01, R * 0.02); camera.far = R * 60 + 40; camera.updateProjectionMatrix();
+  controls.minDistance = R * 0.6; controls.maxDistance = R * 12 + 2;
+  return camera;
+}
+function resize() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); } }
+addEventListener('resize', resize);
+document.getElementById('back').onclick = () => { view.classList.remove('on'); location.hash = ''; };
+document.getElementById('bWire').onclick = e => { wire = !wire; e.target.classList.toggle('on', wire); applyMode(); };
+document.getElementById('bSpin').onclick = e => { spin = !spin; e.target.classList.toggle('on', spin); };
+document.getElementById('bNight').onclick = e => {
+  night = !night; e.target.classList.toggle('on', night);
+  const old = stage.scene; stage = makeStage(night);
+  if (cur) { old.remove(cur); stage.scene.add(cur); const b = new THREE.Box3().setFromObject(cur); const R = Math.max(...b.getSize(new THREE.Vector3()).toArray()) * 0.5; stage.sun.target.position.set(0, R * 0.8, 0); stage.sun.position.set(R * 2.2, R * 3.2 + 1, R * 1.8); }
+  applyMode();
+};
+function applyMode() {
+  if (!cur) return;
+  cur.traverse(o => { if (o.isMesh) { const mats = Array.isArray(o.material) ? o.material : [o.material]; for (const m of mats) { m.wireframe = wire; if (m.name === 'paper_lit') m.emissiveIntensity = night ? 2.2 : 0.6; if (m.name === 'paper') m.emissiveIntensity = night ? 0.5 : 0.0; } } });
+}
+let t0 = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!view.classList.contains('on')) return;
+  resize();
+  if (cur && spin) cur.rotation.y = ((now - t0) / 1000) * 0.35;
+  controls.update();
+  renderer.render(stage.scene, camera);
+}
+requestAnimationFrame(loop);
+
+// ---------- shot mode: models/preview.html?shot=slug,slug&out=canvas
+if (Q.get('shot') !== null) {
+  document.body.classList.add('shot');
+  const slugs = (Q.get('shot') || list.map(m => m.slug).join(',')).split(',');
+  const S = +(Q.get('size') || 420);
+  cv.style.width = S + 'px'; cv.style.height = S + 'px';
+  renderer.setPixelRatio(1); renderer.setSize(S, S, false);
+  camera = new THREE.PerspectiveCamera(34, 1, 0.01, 500);
+  window.__thumbs = {};
+  (async () => {
+    for (const slug of slugs) {
+      const m = list.find(x => x.slug === slug); if (!m) continue;
+      loading.style.display = 'none';
+      const gltf = await loadGLB(m.file);
+      const obj = prep(gltf.scene);
+      stage.scene.add(obj);
+      obj.rotation.y = +(Q.get('yaw') || -0.6);
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+      const R = Math.max(size.x, size.y, size.z) * 0.5;
+      obj.position.set(-ctr.x, -box.min.y, -ctr.z); // stand it on the ground plane
+      const fov = 34 * Math.PI / 180, dist = R / Math.sin(fov / 2) * 1.02;
+      const dir = new THREE.Vector3(0.62, 0.42, -1).normalize();
+      const cy = size.y / 2;
+      camera.position.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, cy, 0));
+      camera.lookAt(0, cy, 0);
+      stage.sun.target.position.set(0, cy, 0); stage.scene.add(stage.sun.target);
+      stage.sun.position.set(dist * 0.6, cy + dist * 0.9, -dist * 0.5);
+      stage.sun.shadow.camera.left = -R * 2; stage.sun.shadow.camera.right = R * 2; stage.sun.shadow.camera.top = R * 2; stage.sun.shadow.camera.bottom = -R * 2;
+      stage.sun.shadow.camera.far = dist * 4; stage.sun.shadow.camera.updateProjectionMatrix();
+      renderer.render(stage.scene, camera);
+      window.__thumbs[slug] = cv.toDataURL('image/png');
+      stage.scene.remove(obj);
+    }
+    window.__thumbsDone = true;
+  })();
+}
+</script>
+</body>
+</html>
