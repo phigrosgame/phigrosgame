@@ -195,9 +195,22 @@ export function makePerson(opts) {
   function place(d, back) {
     for (let i = 1; i < P.path.length; i++) { const sl = P.path[i].distanceTo(P.path[i - 1]); if (d <= sl || i === P.path.length - 1) { const a = P.path[i - 1], b = P.path[i]; const k = Math.min(1, d / Math.max(1e-6, sl)); obj.position.lerpVectors(a, b, k); let dx = b.x - a.x, dz = b.z - a.z; if (back) { dx = -dx; dz = -dz; } const want = Math.atan2(dx, dz); let dd = want - obj.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); obj.rotation.y += dd * 0.25; if (opts.ground) obj.position.y = opts.ground(obj.position.x, obj.position.z); return; } d -= sl; }
   }
+  // small signs of life on top of the clips: breathing in the chest and a slow look around with the head
+  let bHead = null, bNeck = null, bChest = null;
+  obj.traverse(o => { if (!o.isBone) return; const n = o.name.toLowerCase(); if (!bHead && /head/.test(n) && !/top|end|nub/.test(n)) bHead = o; else if (!bNeck && /neck/.test(n)) bNeck = o; else if (!bChest && /spine.?2|chest|spine.?1/.test(n)) bChest = o; });
+  const lq = new THREE.Quaternion(), le = new THREE.Euler(), lh = bHead ? bHead.quaternion.clone() : null, ln = bNeck ? bNeck.quaternion.clone() : null, lc = bChest ? bChest.quaternion.clone() : null;
+  const ph0 = r1() * 40, rate = 0.75 + r1() * 0.5, amp = 0.16 + r1() * 0.16, br = 1.4 + r1() * 0.5;
+  P.ph = ph0;
+  function life(dt) {
+    P.ph += dt;
+    const idle = P.moving() ? 0.35 : 1, t = P.ph;
+    if (bHead && lh) { le.set(0.035 * Math.sin(t * 0.37 * rate + 1) * idle - 0.03 * idle, amp * Math.sin(t * 0.31 * rate) * idle, 0.03 * Math.sin(t * 0.23 * rate + 2) * idle, 'YXZ'); bHead.quaternion.copy(lh).multiply(lq.setFromEuler(le)); }
+    if (bNeck && ln) { le.set(0, 0.35 * amp * Math.sin(t * 0.31 * rate) * idle, 0, 'YXZ'); bNeck.quaternion.copy(ln).multiply(lq.setFromEuler(le)); }
+    if (bChest && lc) { le.set(0.018 * Math.sin(t * br) - 0.012, 0, 0, 'XYZ'); bChest.quaternion.copy(lc).multiply(lq.setFromEuler(le)); }
+  }
   P.update = dt => {
-    if (P.talk > 0) { P.talk -= dt; mixer.update(dt); if (P.talk <= 0 && P._talkA) { P._talkA.fadeOut(0.3); const back = state === 'wait' && idleA ? idleA : (walkA || act); back.reset().play(); back.setEffectiveWeight(1); back.fadeIn(0.3); P._talkA = null; } return; } // stands still facing you (or a neighbour) while talking
-    mixer.update(dt);
+    if (P.talk > 0) { P.talk -= dt; mixer.update(dt); life(dt); if (P.talk <= 0 && P._talkA) { P._talkA.fadeOut(0.3); const back = state === 'wait' && idleA ? idleA : (walkA || act); back.reset().play(); back.setEffectiveWeight(1); back.fadeIn(0.3); P._talkA = null; } return; } // stands still facing you (or a neighbour) while talking
+    mixer.update(dt); life(dt);
     if (!P.path) return;
     if (!pauseAt) { // plain back and forth
       P.t += dt * P.speed / L(); const u = P.t % 2, f = u < 1 ? u : 2 - u; place(f * L(), u >= 1); return;

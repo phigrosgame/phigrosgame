@@ -26,6 +26,7 @@ import { addPhoto } from './detail.js';
 import { makeDecals, setDecalWeather } from './decals.js';
 import { makeStreetDress, updateDress, DRESS_OBST } from './streetdress.js';
 import { makeNightLights, setNight } from './nightlights.js';
+import { loadExtras } from './extras.js';
 window.sfx = (n, at) => sfx0(n, at, pos);
 addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
 
@@ -504,7 +505,7 @@ function fogForHeight() { if (!scene.fog) return; const hf = 1 + Math.max(0, cam
 function applyAll() {
   if (!skyReady) { if (!scene.environment) return; initSky(renderer, scene); initFireworks(scene); skyReady = true; }
   if (SKY.festival) SKY.time = 'night';
-  applySky(backdrop); fogBase.near = scene.fog.near; fogBase.far = scene.fog.far; fogForHeight(); setDecalWeather(decals, SKY.season, SKY.weather); setNight(SKY.time === 'night' ? 1 : SKY.time === 'dusk' ? 0.45 : 0); setFestival(SKY.festival, festGroup); setIndoorLight(Q.get('indoor') ? +Q.get('indoor') : SKY.time === 'night' ? 0.9 : SKY.time === 'dusk' ? 0.4 : 0.12);
+  applySky(backdrop); fogBase.near = scene.fog.near; fogBase.far = scene.fog.far; fogForHeight(); setDecalWeather(decals, SKY.season, SKY.weather); setNight(SKY.time === 'night' ? 1 : SKY.time === 'dusk' ? 0.45 : 0); setFestival(SKY.festival, festGroup); setIndoorLight(Q.get('indoor') ? +Q.get('indoor') : SKY.time === 'night' ? 0.9 : SKY.time === 'dusk' ? 0.45 : 0.32);
   { const f = { noon: [0.19, 0.22, 0.3], morning: [0.18, 0.19, 0.25], dusk: [0.16, 0.13, 0.18], night: [0.02, 0.03, 0.06] }[SKY.time]; const k = SKY.weather === 'sun' ? 1 : 0.6; setSkyFill(f[0] * k, f[1] * k, f[2] * k); }
   for (const c of chunks) if (c.style) setOpen(c);
   const b = id => document.getElementById(id); if (b('bTime')) { b('bTime').textContent = SKY.flow ? '時間流動 ' + clockStr() : '時間：' + T_NAME[SKY.time]; b('bWeather').textContent = W_NAME[SKY.weather]; b('bSeason').textContent = '季節：' + S_NAME[SKY.season]; b('bFest').classList.toggle('on', SKY.festival); }
@@ -599,6 +600,8 @@ const spots = [
   { n: '寺院本堂', p: [-201, eye(-201, -76), -76], yaw: Math.PI / 2, pitch: 0.12 },
   { n: '鐘樓', p: [-196.5, eye(-196.5, -88.5), -88.5], yaw: 1.1, pitch: 0.18 },
   { n: '西邊俯瞰', p: [-60, 45, 40], yaw: 1.0, pitch: -0.42, fly: true },
+  { n: '廣場茶屋', p: [8.2, eye(8.2, 30.2), 30.2], yaw: -1.32, pitch: 0.02 },
+  { n: '茶屋北側', p: [12.6, eye(12.6, 37.2), 37.2], yaw: -1.25, pitch: 0.03 },
 ];
 let flyTo = null;
 const spotBar = $('spots'); let drag = null, dragMoved = false;
@@ -837,11 +840,13 @@ async function boot() {
   if (SHOT) await skyP;
   prog(0.7, '粗略版本');
   buildCoarseBatches(); if (SHOT || OLDLOAD) { addTown(); streetPeople(); spawnLife(); }
+  // the GLB street kit (models/glb) is merged in after the town exists; stills wait for it, walking starts without it
+  let xP = null; if (SHOT || OLDLOAD) xP = loadExtras(scene).catch(e => console.log('extras', e));
   loadInfo.first = Math.round(performance.now() - T0); console.log('FIRST ' + loadInfo.first + ' ms');
-  if (!SHOT && !OLDLOAD) { setTimeout(() => { addTown(); loadInfo.town = Math.round(performance.now() - T0); }, 30); (pplP = loadPeople().catch(e => console.log('people', e))).then(() => { streetPeople(); spawnLife(); loadInfo.people = Math.round(performance.now() - T0); }); }
+  if (!SHOT && !OLDLOAD) { setTimeout(() => { addTown(); loadInfo.town = Math.round(performance.now() - T0); setTimeout(() => loadExtras(scene).then(() => { loadInfo.extras = Math.round(performance.now() - T0); }).catch(e => console.log('extras', e)), 250); }, 30); (pplP = loadPeople().catch(e => console.log('people', e))).then(() => { streetPeople(); spawnLife(); loadInfo.people = Math.round(performance.now() - T0); }); }
   $('load').style.opacity = 0; setTimeout(() => $('load').style.display = 'none', 700);
   newSeg('開始');
-  if (SHOT) { await shots(); return; }
+  if (SHOT) { if (xP) await xP; await shots(); return; }
   setTimeout(() => streamHiTextures((n, t) => { texDone = n; if (n === t) loadInfo.texAll = Math.round(performance.now() - T0); }, ['japanese_cedar_planks', 'japanese_stone_wall', 'white_stucco', 'brushed_concrete', 'clay_plaster', 'dark_wood', 'japanese_wooden_wall', 'grey_roof_01']), 400);
   requestAnimationFrame(loop);
 }

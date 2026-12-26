@@ -1,6 +1,6 @@
 // interiors: two walk-in shops (ramen, wagashi) and fake rooms behind every other window
 import { THREE, MAT, at, rr, pick, chance, Geo } from './core.js';
-import { ramenBowl } from './goods.js';
+import { ramenBowl, teapot, teacup, book, hangingNoren, chopCup, plate } from './goods.js';
 import { act } from './rooms.js';
 import { carvedBoard, mergeGeos } from './signs.js';
 import { personSlot } from './rooms.js';
@@ -95,6 +95,11 @@ export function ramenInterior(S, F, p, st, w, fl, y1, deep) {
   S.g('white').cyl(at(F, w / 2 + 1.2, ceil - 0.5, -6.25, Math.PI / 2, 0, 0), 0.15, 0.15, 0.04, 24); S.g('blackLacquer').add(at(F, w / 2 + 1.2, ceil - 0.5, -6.22), new THREE.TorusGeometry(0.15, 0.012, 5, 24));
   S.g('blackLacquer').cbox(at(F, w - 0.6, ceil - 0.45, -0.7, 0, -0.6, 0), 0.75, 0.45, 0.06, 0.01); S.g('blackMetal').cbox(at(F, w - 0.4, ceil - 0.15, -0.6), 0.05, 0.3, 0.05, 0.005);
   S.g('white').cbox(at(F, 0.5, fl + 0.55, -4.3), 0.4, 1.1, 0.4, 0.02); S.g('steel').cbox(at(F, 0.5, fl + 0.82, -4.09), 0.12, 0.08, 0.04, 0.005); // water cooler
+  // pass-through noren between the kitchen and the counter, chopstick cups, napkin boxes, beer and gyoza on the counter
+  hangingNoren(S, F, w / 2, ceil - 0.36, zk + 0.95, w - 1.2, 0);
+  for (const x of [cx0 + 0.12, cm + 0.42, cx1 - 0.12]) { chopCup(S, F, x, fl + 1.025, cz + 0.2); S.g('white').cbox(at(F, x + 0.13, fl + 1.06, cz + 0.17), 0.1, 0.07, 0.1, 0.006); }
+  for (const k of [1, 4]) { const x = cx0 + 0.3 + k * (cl - 0.6) / 7; S.g('glassClear').cyl(at(F, x + 0.16, fl + 1.095, cz + 0.24), 0.035, 0.032, 0.14, 12); S.g('brass').cyl(at(F, x + 0.16, fl + 1.07, cz + 0.24), 0.028, 0.03, 0.09, 12); S.g('white').cyl(at(F, x + 0.16, fl + 1.17, cz + 0.24), 0.04, 0.037, 0.015, 12); }
+  { const k = 2, x = cx0 + 0.3 + k * (cl - 0.6) / 7; plate(S, F, x + 0.1, fl + 1.025, cz + 0.2, 0.1, 'ceramicW'); for (let q = 0; q < 5; q++) blob(S, 'cloth2', at(F, x + 0.1 + (q % 3 - 1) * 0.045, fl + 1.055, cz + 0.2 + (Math.floor(q / 3) - 0.5) * 0.05).multiply(new THREE.Matrix4().makeScale(1.3, 0.8, 0.8)), 0.022, 0.05); }
   // people: two cooks at the pots and the counter, customers eating, one at the table, one buying a ticket
   personSlot(S, F, 1.6, fl, zk + 1.0, Math.PI, 'Bandage_Loop', 'cook');
   personSlot(S, F, cm + 0.6, fl, cz - 0.6, 0, 'Interact', 'cook');
@@ -147,6 +152,16 @@ export function wagashiInterior(S, F, p, st, w, fl, y1, deep) {
   // gift boxes on a shelf, register counter
   for (const y of [0.4, 1.0, 1.6]) { S.g('cedar').cbox(at(F, w - 0.4, fl + y, -1.8), 0.4, 0.03, 2.6, 0.006); for (let z = -0.7; z > -3.0; z -= rr(0.28, 0.38)) { S.g(pick(['cloth0', 'cloth1', 'cloth2', 'redLacquer', 'blackLacquer'])).cbox(at(F, w - 0.42, fl + y + 0.08, z), 0.26, 0.13, 0.22, 0.008); S.g('gold').box(at(F, w - 0.42, fl + y + 0.08, z), 0.262, 0.02, 0.222); } }
   S.g('dark').cbox(at(F, w * 0.72, fl + 0.45, -2.9), 0.9, 0.9, 0.45, 0.01); S.g('blackLacquer').cbox(at(F, w * 0.72, fl + 1.0, -2.9), 0.35, 0.2, 0.3, 0.01);
+  // lived-in touches on the counter: tea tray, ledger and pen, brass bell, a stack of paper bags, menu slats over the case
+  {
+    const cx = w * 0.72, ct = fl + 0.905, cz = -2.9;
+    S.g('dark').cbox(at(F, cx - 0.2, ct + 0.012, cz + 0.02), 0.36, 0.025, 0.26, 0.01);
+    teapot(S, F, cx - 0.28, ct + 0.025, cz + 0.03, 0.6, 'ceramicB'); teacup(S, F, cx - 0.13, ct + 0.025, cz + 0.07, 'ceramicW'); teacup(S, F, cx - 0.13, ct + 0.025, cz - 0.04, 'ceramicG');
+    book(S, F, cx + 0.17, ct, cz + 0.02, 0.3, true); S.g('cloth2').cbox(at(F, cx + 0.17, ct + 0.045, cz + 0.02, 0, 0.3, 0), 0.16, 0.008, 0.11, 0.002);
+    S.g('brass').cyl(at(F, cx + 0.3, ct + 0.03, cz - 0.1), 0.03, 0.035, 0.05, 12);
+    for (let k = 0; k < 4; k++) S.g('paperDim').cbox(at(F, w - 0.8 + k * 0.012, fl + 0.01 + k * 0.018, -3.18, 0, 0.1 * k, 0), 0.3, 0.012, 0.24, 0.004);
+    ['最中', '羊羹', '饅頭', '大福', '抹茶', '煎茶'].forEach((t, i) => carvedBoard(S, at(F, 0.72 + i * (xT - 1.5) / 5.3, ceil - 0.36, -0.92), t, { size: 0.075, vertical: true, w: 0.15, h: 0.5, wood: 'hinoki', ink: 'blackLacquer', frame: null }));
+  }
   // raised tatami room: step beam, mats with dark borders, low table, cushions, tea set, tokonoma, shoji
   const ty = fl + 0.42;
   S.g('dark').cbox(at(F, xT / 2 + 0.2, fl + 0.21, zg0 - 0.05), xT - 0.3, 0.42, 0.14, 0.01);

@@ -1396,26 +1396,24 @@
   "label": "飛石",
   "category": "庭",
   "file": "glb/tobi_ishi.glb",
-  "tris": 932,
-  "bytes": 146120,
+  "tris": 824,
+  "bytes": 137716,
   "size": [
-   1.7,
-   0.166,
-   2.908
+   1.36,
+   0.146,
+   3.074
   ],
   "nodes": [
-   "stone_light",
-   "stone_dark",
    "moss",
+   "stone_light",
    "stone"
   ],
   "mats": [
    "moss",
    "stone",
-   "stone_dark",
    "stone_light"
   ],
-  "note": "irregular stepping stones (tobi-ishi) on raked gravel"
+  "note": "irregular stepping stones (tobi-ishi) set in moss"
  },
  {
   "slug": "kawadoko",

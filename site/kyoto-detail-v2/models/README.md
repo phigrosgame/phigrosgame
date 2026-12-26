@@ -45,17 +45,31 @@ models/
   preview.html           模型庫：分類、搜尋、排序（面數/大小/名稱）、單件 3D 檢視（線框、自轉、夜間）
   demo.html              整合示範：58 種 GLB、107 個實例的街景，日夜切換、路燈、動畫
   manifest.json          每件的 slug、label、category、file、tris、bytes、size、nodes
-  IDEAS.md               60 條點子與實作狀態、修正清單
+  IDEAS.md               60 條街區優化想法＋12 條品質項目與實作狀態、修正清單
 ```
 
 ## 模型規格（用 GLB 的人看這裡）
 
-- 單位公尺，Y 向上，原點在地面中心，**正面朝 −Z**。
+- 單位公尺，Y 向上，原點在地面中心，**正面朝 −Z**。所以 `extras.js` 的 `add(slug, x, z, ry)` 把 `ry` 當成「正面要面向的方位」（0 = +Z 南方、π/2 = +X 東方、−π/2 = −X 西方、π = −Z 北方），實際轉角是 `ry + π`。`chochin_stand` 的燈臂、`nobori` 的旗面、`hand_cart` 的車轅是往 local +X 伸，改用 `addA(slug, x, z, dx, dz)` 指定它要指的世界方向。
 - 每個材質是一個獨立 node（node 名稱 = 材質名稱），要換材質或做動畫直接 `getObjectByName('paper_lit')`。
 - 材質名稱：`wood_dark`、`wood_mid`、`wood_light`、`plaster`、`plaster_warm`、`tile`、`tile_dark`、`stone`、`stone_dark`、`stone_light`、`paving`、`copper`、`gold`、`paper`、`paper_lit`、`vermilion`、`iron`、`steel`、`bamboo`、`rope`、`red_cloth`、`pine`、`maple`、`shrub`、`moss`、`water`、`white`、`glass`、`sign`。
 - 有特殊行為的材質：`paper_lit` 帶 emissive（提灯、行燈、障子、火袋，夜間調 `emissiveIntensity`）、`paper` 可點亮、`water` 半透明、`pine`/`maple`/`shrub` 是 alphaMode MASK 的葉片卡（doubleSided）。
 - 貼圖內嵌在 GLB，不依賴外部檔案；同一材質名稱在多個 GLB 裡是同一張圖，執行時可用名稱去重（demo.html 的 `matBank` 就是這樣把 107 個實例壓成 28 組材質）。
 - 沒有烘焙 tangent，法線貼圖由 three.js 在執行時算（Khronos 驗證器只會出 `MESH_PRIMITIVE_GENERATED_TANGENT_SPACE` 警告，沒有錯誤）。
+
+## 在主場景怎麼載入（kyoto-detail-v2/index.html）
+主場景不是用 demo.html 的排法，而是 `site/kyoto-detail-v2/extras.js`：
+- `main.js` 在 `boot()` 裡匯入 `loadExtras`：截圖模式（`?shot`）與 `?oldload` 會在 `addTown()` 之後立刻啟動、拍圖前 `await`；一般遊玩則在 `addTown()` 後 250 ms 才開始載入，所以街區第一屏不用等 59 個 GLB。
+- `loadExtras(scene)` 先抓 `manifest.json`，用 8 個並行的 `GLTFLoader.loadAsync('./models/' + file)` 載入；失敗的 slug 記到 `misses`，整個函式包在 try/catch 裡，載入失敗街區照常能走。
+- 材質依名稱去重成一份 `bank`（28 組），並在 `fixMaterial()` 裡修三件事：
+  `maple` / `pine` / `shrub` 葉片卡在 GLB 內是 OPAQUE，執行時改成 `alphaTest = 0.5`、雙面、`depthWrite = true`；
+  `glass` / `water` 設透明、`depthWrite = false`、雙面；
+  `paper_lit` / `paper` 設 emissive 並呼叫 `sky.js` 的 `addGlow()`，夜晚由 `applySky()` 乘上 2.4 倍；最後每個材質都套 `patchBake()` 吃場景的烘焙光。
+- 擺放表就是 `extras.js` 開頭的 `add(slug, x, z, ry, y, scale)`：`x/z` 是世界座標，`ry` 是正面朝向（見上面規格），`y` 是相對地面的高度偏移，實際高度 = `H(x, z) + y`（`plan.js` 的地形函式）。`row()` 是等距重複的小工具；`addA(slug, x, z, dx, dz)` 給燈臂、旗面、車轅往 local +X 伸的幾件（`chochin_stand`、`nobori`、`hand_cart`），`(dx, dz)` 是那根臂要指的世界方向。
+- 每個實例的幾何只留 position / normal / uv、套上世界矩陣後，依材質用 `mergeGeometries()` 合併：278 個實例 → 28 個 mesh、約 35 萬三角形，全部掛在一個 `scene.add(G)` 的 `extras` 群組。
+- 執行時可以在 console 打 `window.__glbStats` 看 `{ counts, spots, misses, tris, meshes, mats, ms }`（每個 slug 的數量與大致位置）。
+- 除錯用 URL 參數：`?noglb` 不載入 extras；`?glbonly=machiya_facade,torii` 只載入並擺放指定的 slug。
+- 主場景的室內（`interiors.js`、`rooms.js`）與人物（`people.js`）是原本的程序化程式碼，沒有新增外部 GLB 檔；這一輪只加了小物與待機動作（見 IDEAS.md 的品質項目 Q1–Q12）。
 
 ## 模型清單（59 件，面數為三角面）
 
@@ -65,7 +79,7 @@ models/
 
 **構法（14）**：kenrinji_fence 建仁寺垣 1372、namako_wall 海鼠壁 748、dobei 土塀 420、karahafu 唐破風 1088、hisashi 庇 1640、machiya_facade 町家立面 11428、koushi_mado 格子窗 576、mushiko_mado 虫籠窓 168、noren 暖簾 424、shoji_door 大戶 480、engawa 緣側 2208、kawara_roof 瓦屋頂 2852、itabei 板塀 444、stone_wall 石垣 600
 
-**庭（8）**：tsukubai 蹲踞 2536、shishi_odoshi 鹿威し 856、tobi_ishi 飛石 932、pine_tree 松樹 2476、maple_tree 楓樹 1820、moss_rock 苔石 1000、shrub 灌木 578、bamboo_cluster 竹叢 4916
+**庭（8）**：tsukubai 蹲踞 2536、shishi_odoshi 鹿威し 856、tobi_ishi 飛石 824、pine_tree 松樹 2476、maple_tree 楓樹 1820、moss_rock 苔石 1000、shrub 灌木 578、bamboo_cluster 竹叢 4916
 
 **祭（4）**：chochin_string 提灯串 1726、nobori 幟旗 192、yatai 屋台 3572、mikoshi 神輿 3940
 

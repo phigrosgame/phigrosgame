@@ -32,10 +32,7 @@ def m_shishi_odoshi():
 def m_tobi_ishi():
     b = Builder("tobi_ishi")
     rng = np.random.default_rng(12)
-    b.box(1.7, 0.05, 2.9, (0, 0.025, 0), "stone_light")                              # raked gravel bed
-    for i in range(22):                                                              # gravel rake lines
-        z = -1.35 + i * 0.128
-        b.box(1.64, 0.012, 0.03, (0, 0.055, z), "stone_dark")
+    # stepping stones set straight into mossy ground (no raised gravel slab: on grass it read like a pallet)
     n = 7
     for i in range(n):
         t = i / (n - 1)
@@ -46,13 +43,15 @@ def m_tobi_ishi():
         ang = np.sort(rng.uniform(0, 2 * math.pi, k))
         rad = r * rng.uniform(0.78, 1.15, k)
         pts = [(float(rr * math.cos(a)) * 1.15, float(rr * math.sin(a)) * 0.85) for a, rr in zip(ang, rad)]
+        b.prism([(px * 1.55, pz * 1.6) for px, pz in pts], 0.035, (x, 0.0, z), "moss",
+                rot=R((1, 0, 0), -90))                                               # moss / gravel patch the stone sits in
         h = rng.uniform(0.07, 0.11)
-        b.prism(pts, h, (x, 0.05, z), "stone" if i % 3 else "stone_light", rot=R((1, 0, 0), -90))
-        b.prism([(px * 1.06, pz * 1.06) for px, pz in pts], 0.02, (x, 0.05 + h - 0.01, z), "moss",
+        b.prism(pts, h, (x, 0.03, z), "stone" if i % 3 else "stone_light", rot=R((1, 0, 0), -90))
+        b.prism([(px * 1.06, pz * 1.06) for px, pz in pts], 0.02, (x, 0.03 + h - 0.01, z), "moss",
                 rot=R((1, 0, 0), -90))
         if i % 2 == 0:
-            b.sphere(0.07, (x + r * 0.6, 0.10, z + 0.05), "moss", 1, (1.2, 0.5, 1.0))
-    return b.finish("irregular stepping stones (tobi-ishi) on raked gravel")
+            b.sphere(0.07, (x + r * 0.6, 0.08, z + 0.05), "moss", 1, (1.2, 0.5, 1.0))
+    return b.finish("irregular stepping stones (tobi-ishi) set in moss")
 
 
 # ---------------------------------------------------------------- kawadoko (fixed)
