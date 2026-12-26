@@ -15,11 +15,11 @@ const UPV = V(0, 1, 0);
 let flagMat = null;
 
 // ---------- textures ----------
-function lanternTex(red) {
+function lanternTex() { // white paper with ribs and 祭; each lantern is tinted red or cream per instance
   const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = red ? '#d8452c' : '#f3ead6'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 10) { g.fillStyle = 'rgba(60,20,10,0.22)'; g.fillRect(0, y, 256, 2); }
-  g.fillStyle = red ? '#1c1410' : '#b8281c'; canvasText(g, '祭', 'serif', 64, 128, 92); canvasText(g, '祭', 'serif', 192, 128, 92);
+  g.fillStyle = '#2a1a12'; canvasText(g, '祭', 'serif', 64, 128, 92); canvasText(g, '祭', 'serif', 192, 128, 92);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const FLAGS = [['甘味処', '#b52a22', '#fff'], ['抹茶', '#3d6b35', '#fff'], ['団子', '#f6efe2', '#b52a22'], ['わらび餅', '#e8c24a', '#3a2a1a'], ['名物', '#b52a22', '#fff'], ['京みやげ', '#2a4a7a', '#fff'], ['営業中', '#f6efe2', '#c22a1e'], ['生ビール', '#f0c418', '#b0201a'],
@@ -48,6 +48,15 @@ function chalkTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+const PLATES = [['内科 小児科', '#f4f1e8', '#1d4f8a', '山田医院'], ['歯科', '#1d6a4a', '#fff', '白川歯科'], ['不動産', '#f4f1e8', '#b5281e', '空有'], ['月極駐車場', '#f0c418', '#1c1c1c', '空有'], ['学習塾', '#24305a', '#fff', '英会話教室'], ['整骨院', '#f4f1e8', '#3d6b35', 'この先'], ['クリーニング', '#2a5aa8', '#fff', '新聞販売店'], ['眼科', '#f4f1e8', '#6a2a7a', '灯油']];
+function plateAtlas() { // 電柱広告: enamel ad plates strapped to the poles
+  const CW = 128, CH = 384, c = document.createElement('canvas'); c.width = CW * 8; c.height = CH; const g = c.getContext('2d');
+  PLATES.forEach(([a, bg, fg, b], i) => { const x0 = i * CW; g.fillStyle = bg; g.fillRect(x0, 0, CW, CH); g.fillStyle = fg; g.fillRect(x0 + 6, 6, CW - 12, 4); g.fillRect(x0 + 6, CH - 10, CW - 12, 4);
+    const n = [...a.replace(' ', '')].length; canvasText(g, a.replace(' ', ''), 'sans', x0 + CW / 2, 30 + n * Math.min(44, 230 / n) / 2, Math.min(44, 230 / n), true);
+    g.fillStyle = fg; g.globalAlpha = 0.85; const m = [...b].length; canvasText(g, b, 'sans', x0 + CW / 2, CH - 24 - m * 24 / 2 - 8, 24, true); g.globalAlpha = 1;
+    for (let k = 0; k < 200; k++) { g.fillStyle = `rgba(90,60,30,${Math.random() * 0.12})`; g.fillRect(x0 + Math.random() * CW, Math.random() * CH, 2, 2); } });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 // ---------- geometry ----------
 function lathe(prof, seg = 14) { return new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); }
 function lanternGeo() { const P = []; for (let k = 0; k <= 10; k++) { const t = k / 10; P.push([0.035 + 0.13 * Math.pow(Math.sin(Math.PI * t), 0.75), -0.21 + 0.42 * t]); } return lathe(P, 16); }
@@ -65,6 +74,11 @@ function bucketsGeo() { const parts = []; const b = () => lathe([[0.1, 0], [0.13
 function bucketStandGeo() { const parts = []; const t = new THREE.BoxGeometry(0.62, 0.03, 0.3); t.translate(0, 0.44, 0); parts.push(t); const t2 = new THREE.BoxGeometry(0.34, 0.03, 0.3); t2.translate(0, 0.72, 0); parts.push(t2); for (const x of [-0.29, 0.29]) { const l = new THREE.BoxGeometry(0.025, 0.74, 0.025); l.translate(x, 0.37, 0.13); parts.push(l); const l2 = l.clone(); l2.translate(0, 0, -0.26); parts.push(l2); } return nonIdx(parts); }
 function barrelGeo() { const P = []; for (let k = 0; k <= 8; k++) { const t = k / 8; P.push([0.3 + 0.03 * Math.sin(Math.PI * t), t * 0.72]); } const g = lathe(P, 18); return g; }
 function bandsGeo() { const parts = []; for (const y of [0.12, 0.6]) { const t = new THREE.TorusGeometry(0.325, 0.012, 4, 20); t.rotateX(Math.PI / 2); t.translate(0, y, 0); parts.push(t); } const w = new THREE.CircleGeometry(0.29, 16); w.rotateX(-Math.PI / 2); w.translate(0, 0.62, 0); parts.push(w); return nonIdx(parts); }
+function meterGeo() { const parts = []; const b = new THREE.BoxGeometry(0.22, 0.3, 0.12); b.translate(0, 1.45, 0.06); parts.push(b); const w = new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10); w.rotateX(Math.PI / 2); w.translate(0, 1.5, 0.125); parts.push(w); const g2 = new THREE.BoxGeometry(0.2, 0.24, 0.12); g2.translate(0.32, 1.0, 0.06); parts.push(g2); const pipe = new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6); pipe.translate(0.36, 0.45, 0.04); parts.push(pipe); return nonIdx(parts); }
+function cratesGeo() { const parts = []; for (let k = 0; k < 3; k++) { const c = new THREE.BoxGeometry(0.46, 0.3, 0.34); c.translate(0, 0.15 + k * 0.31, 0); parts.push(c); for (let j = 0; j < 4; j++) { const r = new THREE.BoxGeometry(0.47, 0.02, 0.35); r.translate(0, 0.05 + k * 0.31 + j * 0.07, 0); parts.push(r); } } return nonIdx(parts); }
+function umbStandGeo() { const parts = []; const c = new THREE.CylinderGeometry(0.13, 0.12, 0.5, 12, 1, true); c.translate(0, 0.25, 0); parts.push(c); for (let k = 0; k < 4; k++) { const a = k * 1.6, u = new THREE.CylinderGeometry(0.035, 0.012, 0.85, 7); u.translate(0, 0.42, 0); u.rotateZ(Math.cos(a) * 0.12); u.rotateX(Math.sin(a) * 0.12); u.translate(Math.cos(a) * 0.05, 0.15, Math.sin(a) * 0.05); parts.push(u); const hd = new THREE.TorusGeometry(0.04, 0.008, 4, 8, Math.PI); hd.translate(Math.cos(a) * 0.05 - 0.04, 0.98, Math.sin(a) * 0.05); parts.push(hd); } return nonIdx(parts); }
+function plateGeo() { const g = new THREE.PlaneGeometry(0.32, 0.96); g.translate(0, 2.1, 0.205); return g; }
+function strapGeo() { const parts = []; for (const y of [1.7, 2.5]) { const t = new THREE.TorusGeometry(0.2, 0.008, 3, 16); t.rotateX(Math.PI / 2); t.translate(0, y, 0); parts.push(t); } return nonIdx(parts); }
 function catenary(a, b, sag, n = 10) { const pts = []; for (let k = 0; k <= n; k++) { const t = k / n; const p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); pts.push(p); } return pts; }
 
 // ---------- materials ----------
@@ -102,6 +116,10 @@ export function makeStreetDress(plots) {
     if (st.setback > 0) continue;
     const away = dx > w / 2 ? Math.min(0.42, w / 2) : Math.max(w - 0.42, w / 2); // side of the front away from the door
     const freeX = x => { if (!(Math.abs(x - dx) > 1.05 && x > 0.25 && x < w - 0.25)) return false; const [bx, bz] = loc(p, x, -0.4); return !streetAt(bx, bz); }; // and only right in front of the house (not out on a corner)
+    { // electricity and gas meters on the wall beside the door (most houses)
+      const mx = dx + (dx > w / 2 ? -0.9 : 0.9); if (chance(0.7) && mx > 0.3 && mx < w - 0.6) { const [x, z] = loc(p, mx, 0.0); put('meter', frame(x, z, yaw), [0xd8d6cf, 0xbfc3c4, 0xe8e6e0][Math.floor(rnd() * 3)]); } }
+    if (st.shop && /居酒屋|酒|焼鳥|おでん|BAR|スナック/.test(st.name || '')) { const cx = dx > w / 2 ? 0.45 : w - 0.45; const [x, z] = loc(p, cx, 0.3); if (edgeOK(x, z)) { put('crates', frame(x, z, yaw + rr(-0.2, 0.2)), [0x2f6fb8, 0xe0b020, 0xb8302a, 0x3a8a4a][Math.floor(rnd() * 4)]); DRESS_OBST.push({ x, z, r: 0.35, what: '啤酒箱' }); } }
+    if (st.shop && chance(0.45)) { const ux = dx + (dx > w / 2 ? -0.75 : 0.75); const [x, z] = loc(p, ux, 0.32); if (ux > 0.3 && ux < w - 0.3 && edgeOK(x, z)) { put('umb', frame(x, z, yaw), [0xe8e8e4, 0x2a2a30, 0x8a2a2a, 0x2a4a7a][Math.floor(rnd() * 4)]); DRESS_OBST.push({ x, z, r: 0.2, what: '傘架' }); } }
     if (st.shop && !st.signs?.neon) {
       // のぼり banners
       if (wide && chance(0.75) && freeX(away)) {
@@ -125,6 +143,9 @@ export function makeStreetDress(plots) {
       else if (chance(0.1) && freeX(away)) { const [x, z] = loc(p, away, 0.36); if (!edgeOK(x, z)) continue; const M = frame(x, z, yaw); put('barrel', M); put('bands', M); DRESS_OBST.push({ x, z, r: 0.35, what: '水桶' }); }
     }
   }
+  // ad plates on the utility poles (most of them), facing the street
+  const plateTiles = []; let pk = 0;
+  for (const q of POLES) { if (rnd() > 0.65) continue; const yaw = Math.atan2(q.next ? q.next.x - q.x : 1, q.next ? q.next.z - q.z : 0) + Math.PI / 2; const M = frame(q.x, q.z, yaw + (rnd() < 0.5 ? 0 : Math.PI)); put('plate', M); put('strap', M); plateTiles.push(pk++ % 8); }
   // paper lantern strings across the shopping streets
   const lanternPts = { R: [], W: [] }, wires = [];
   for (const id of ['S1', 'S2', 'S6', 'S5', 'K1W', 'K1E', 'S10', 'S16', 'S7', 'S12']) {
@@ -147,23 +168,26 @@ export function makeStreetDress(plots) {
   // props that share a material go into one BatchedMesh each (one draw call per material)
   const batch = (mat, items) => { const list = items.filter(([k]) => L[k] && L[k].length); if (!list.length) return; const geos = list.map(([, g]) => { const q = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(q.attributes)) if (a !== 'position' && a !== 'normal') q.deleteAttribute(a); return q; });
     let nv = 0, ni = 0; list.forEach(([k], i) => { nv += geos[i].attributes.position.count; ni += L[k].length; });
-    const bm = new THREE.BatchedMesh(ni, nv, 0, mat); list.forEach(([k], i) => { const gid = bm.addGeometry(geos[i]); for (const [M] of L[k]) { const id = bm.addInstance(gid); bm.setMatrixAt(id, M); } }); bm.frustumCulled = false; bm.perObjectFrustumCulled = false; G.add(bm); };
+    const bm = new THREE.BatchedMesh(ni, nv, 0, mat); list.forEach(([k], i) => { const gid = bm.addGeometry(geos[i]); for (const [M, c] of L[k]) { const id = bm.addInstance(gid); bm.setMatrixAt(id, M); if (typeof c === 'number') bm.setColorAt(id, new THREE.Color(c)); } }); bm.frustumCulled = false; bm.perObjectFrustumCulled = false; G.add(bm); };
   batch(wood, [['bench', benchGeo()], ['parasolPole', parasolPoleGeo()], ['barrel', barrelGeo()], ['aframe', aframeGeo()]]);
   batch(steel, [['flagPole', flagPoleGeo()], ['bucketStand', bucketStandGeo()]]);
   batch(red, [['felt', feltGeo()], ['buckets', bucketsGeo()]]);
+  batch(std({ color: 0xffffff, roughness: 0.55 }), [['meter', meterGeo()], ['crates', cratesGeo()], ['umb', umbStandGeo()]]); // plastic things, coloured per instance
+  { const pg = plateGeo(); pg.setAttribute('pTile', new THREE.InstancedBufferAttribute(new Float32Array(plateTiles), 1)); const pm = new THREE.MeshStandardMaterial({ map: plateAtlas(), roughness: 0.5, side: THREE.DoubleSide }); pm.onBeforeCompile = sh => { sh.vertexShader = 'attribute float pTile;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = vec2( ( vMapUv.x + pTile ) / 8.0, vMapUv.y );'); }; pm.customProgramCacheKey = () => 'plate'; patchBake(pm); mk('plate', pg, pm); }
   flagMat = flagMaterial(flagAtlas());
   const fg = flagClothGeo(); fg.setAttribute('fTile', new THREE.InstancedBufferAttribute(new Float32Array(flagTiles), 1)); mk('flagCloth', fg, flagMat);
   mk('parasol', parasolGeo(), std({ color: 0xc0281e, roughness: 0.8, side: THREE.DoubleSide }));
   { const bg = boardGeo(); const tiles = new Float32Array((L.board || []).map(([, c]) => c || 0)); bg.setAttribute('bTile', new THREE.InstancedBufferAttribute(tiles, 1)); const bm = new THREE.MeshStandardMaterial({ map: chalkTex(), roughness: 0.95 }); bm.onBeforeCompile = sh => { sh.vertexShader = 'attribute float bTile;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = vec2( ( vMapUv.x + bTile ) / 4.0, vMapUv.y );'); }; bm.customProgramCacheKey = () => 'chalk'; patchBake(bm); mk('board', bg, bm); }
-  mk('bands', bandsGeo(), MAT.blackMetal || steel);
-  // lanterns: two materials (red, white) so they glow at night with the other paper lanterns
-  MAT.dressLanternR = new THREE.MeshStandardMaterial({ map: lanternTex(true), emissiveMap: lanternTex(true), emissive: 0xff7a50, emissiveIntensity: 0.25, roughness: 0.8 });
-  MAT.dressLanternW = new THREE.MeshStandardMaterial({ map: lanternTex(false), emissiveMap: lanternTex(false), emissive: 0xffd9a0, emissiveIntensity: 0.25, roughness: 0.8 });
-  addGlow(MAT.dressLanternR); addGlow(MAT.dressLanternW); patchBake(MAT.dressLanternR); patchBake(MAT.dressLanternW);
-  const lg = lanternGeo(), cg = capGeo(), caps = [];
-  for (const [k, mat] of [['R', MAT.dressLanternR], ['W', MAT.dressLanternW]]) { const pts = lanternPts[k]; if (!pts.length) continue; const im = new THREE.InstancedMesh(lg, mat, pts.length); pts.forEach((q, i) => { const M = new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromAxisAngle(UPV, rnd() * 6), V(1, 1, 1)); im.setMatrixAt(i, M); caps.push(M); }); im.frustumCulled = false; G.add(im); }
-  if (caps.length) { const im = new THREE.InstancedMesh(cg, MAT.blackLacquer, caps.length); caps.forEach((M, i) => im.setMatrixAt(i, M)); im.frustumCulled = false; G.add(im); }
-  if (wires.length) { const tubes = wires.map(pts => { const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.006, 3, false); const q = t.toNonIndexed(); q.deleteAttribute('uv'); return q; }); const m = new THREE.Mesh(mergeGeometries(tubes), MAT.wire); m.frustumCulled = false; G.add(m); }
+  // lanterns: one instanced mesh, red or cream by instance colour (also tints the glow), so they glow at night with
+  // the other paper lanterns; caps, iron bands and the wires share one black batch
+  const lt = lanternTex(); MAT.dressLantern = new THREE.MeshStandardMaterial({ map: lt, emissiveMap: lt, emissive: 0xffd2a0, emissiveIntensity: 0.25, roughness: 0.8 });
+  MAT.dressLantern.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  #ifdef USE_INSTANCING_COLOR\n  totalEmissiveRadiance *= vColor;\n  #endif'); };
+  MAT.dressLantern.customProgramCacheKey = () => 'dlant';
+  addGlow(MAT.dressLantern); patchBake(MAT.dressLantern);
+  const pts = [...lanternPts.R.map(q => [q, 0xd8452c]), ...lanternPts.W.map(q => [q, 0xf3ead6])], caps = [];
+  if (pts.length) { const im = new THREE.InstancedMesh(lanternGeo(), MAT.dressLantern, pts.length); const c = new THREE.Color(); pts.forEach(([q, col], i) => { const M = new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromAxisAngle(UPV, rnd() * 6), V(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, c.set(col)); caps.push([M]); }); im.frustumCulled = false; im.userData.lanterns = pts.map(p => p[1] === 0xd8452c ? 'R' : 'W'); G.add(im); G.userData.lanterns = im; }
+  L.caps = caps; if (wires.length) { const tubes = wires.map(pts2 => { const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 12, 0.006, 3, false); const q = t.toNonIndexed(); q.deleteAttribute('uv'); return q; }); L.wires = [[new THREE.Matrix4()]]; L._wireGeo = mergeGeometries(tubes); }
+  batch(MAT.blackLacquer, [['caps', capGeo()], ['bands', bandsGeo()], ['strap', strapGeo()], ...(L._wireGeo ? [['wires', L._wireGeo]] : [])]);
   G.userData.counts = { f0: (L.flagPole || []).slice(0, 3).map(([M]) => new THREE.Vector3().setFromMatrixPosition(M).toArray().map(v => v.toFixed(1)).join(',')), flags: flagTiles.length, lanterns: lanternPts.R.length + lanternPts.W.length, strings: wires.length, benches: (L.bench || []).length, boards: (L.board || []).length, buckets: (L.buckets || []).length, barrels: (L.barrel || []).length };
   return G;
 }

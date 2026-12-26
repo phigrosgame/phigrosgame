@@ -1,5 +1,6 @@
 // far backdrop: Kyoto-like basin with mountains to the east, north and west (layered ridges that fade into the haze),
 // a flat plain and a city skyline of low buildings to the south. Unlit, no fog: colours already carry the haze.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { THREE } from './core.js';
 
 let sd = 9133; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
@@ -10,7 +11,7 @@ export function makeBackdrop(hazeHex = 0xbfd0de) {
   const grp = new THREE.Group(), haze = new THREE.Color(hazeHex), C = new THREE.Vector3(-60, 0, -20);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
   // ridges: each a ring band, open to the south. Nearer ridges darker and greener, farther ones paler.
-  const ridges = [[1150, 230, 0.42, 3], [950, 185, 0.3, 7], [800, 130, 0.16, 13]];
+  const ridges = [[1150, 230, 0.42, 3], [950, 185, 0.3, 7], [800, 130, 0.16, 13]], ridgeGeos = [];
   for (const [R, Hm, fade, seed] of ridges) {
     const n = 360, pos = [], col = [], idx = [];
     const forest = new THREE.Color(0x2e4636).lerp(haze, fade), top = forest.clone().lerp(haze, 0.25), base = haze.clone().lerp(forest, 0.35);
@@ -26,8 +27,9 @@ export function makeBackdrop(hazeHex = 0xbfd0de) {
     // shade the slopes a little by how steep the ridge line is (fake sun from the south-east)
     for (let i = 0; i < n; i++) { const y0 = pos[i * 6 + 4], y1 = pos[(i + 1) * 6 + 4], s = Math.max(-0.12, Math.min(0.12, (y1 - y0) / 30)); col[i * 6 + 3] *= 1 + s; col[i * 6 + 4] *= 1 + s; col[i * 6 + 5] *= 1 + s * 0.6; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, mat); m.renderOrder = -2; m.frustumCulled = false; grp.add(m);
+    ridgeGeos.push(g);
   }
+  { const m = new THREE.Mesh(mergeGeometries(ridgeGeos), mat); m.renderOrder = -2; m.frustumCulled = false; grp.add(m); } // three ridges, one draw call
   // flat plain out to the mountains (hides the edge of the town ground)
   { const g = new THREE.RingGeometry(330, 1250, 64, 4); g.rotateX(-Math.PI / 2); const pa = g.attributes.position, col = [];
     const near = new THREE.Color(0x6f7a5e).lerp(haze, 0.45);

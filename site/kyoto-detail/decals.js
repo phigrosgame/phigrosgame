@@ -1,6 +1,6 @@
 // ground decals: stains, moss along the walls, cracks, puddles, fallen leaves, worn road paint (止まれ), chalk
-// drawings on the plazas. All drawn into one painted atlas; three instanced meshes (matte, wet, leaves), so the whole
-// town's ground dirt costs three draw calls. Each decal is a flat quad laid on the street surface, tilted to its slope.
+// drawings on the plazas. All drawn into one painted atlas; one instanced mesh (puddles glossy, leaves by season, all in its shader), so the whole
+// town's ground dirt costs one draw call. Each decal is a flat quad laid on the street surface, tilted to its slope.
 import { THREE } from './core.js';
 import { STREETS, H, streetAt } from './plan.js';
 import { patchBake } from './bake.js';
@@ -42,13 +42,18 @@ function atlas() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; return t;
 }
 
-function decalMat(map, wet) {
-  const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: wet ? 0.08 : 0.95, metalness: 0, envMapIntensity: wet ? 1.6 : 1 });
+const DU = { uLeaf: { value: 1 }, uWet: { value: 0.75 }, uWetR: { value: 0.12 } };
+function decalMat(map) { // one material for all decals: puddles get low roughness, leaves fade out by season (one draw call)
+  const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = sh => {
-    sh.vertexShader = 'attribute float dTile;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-  vMapUv = vMapUv * ${1 / N} + vec2( mod( dTile, ${N}.0 ), ${N - 1}.0 - floor( dTile / ${N}.0 ) ) * ${1 / N};`);
+    Object.assign(sh.uniforms, DU);
+    sh.vertexShader = 'attribute float dTile;\nvarying float vTile;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+  vTile = dTile; vMapUv = vMapUv * ${1 / N} + vec2( mod( dTile, ${N}.0 ), ${N - 1}.0 - floor( dTile / ${N}.0 ) ) * ${1 / N};`);
+    sh.fragmentShader = 'varying float vTile;\nuniform float uLeaf; uniform float uWet; uniform float uWetR;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  { bool lf = vTile > 4.5 && vTile < 7.5; bool wt = vTile > 7.5 && vTile < 9.5; diffuseColor.a *= lf ? uLeaf : wt ? uWet : 1.0; }')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if ( vTile > 7.5 && vTile < 9.5 ) roughnessFactor = uWetR;');
   };
-  m.customProgramCacheKey = () => 'decal' + (wet ? 'w' : '');
+  m.customProgramCacheKey = () => 'decal1';
   patchBake(m);
   return m;
 }
@@ -98,25 +103,22 @@ export function makeDecals(trees = []) {
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const meshes = {};
-  for (const [k, list] of Object.entries(lists)) {
-    if (!list.length) continue;
-    const gk = geo.clone(); const tiles = new Float32Array(list.length);
-    const mesh = new THREE.InstancedMesh(gk, decalMat(map, k === 'wet'), list.length);
-    list.forEach(([tile, x, z, w, d, yaw, tint], i) => {
+  const all = [...lists.matte, ...lists.wet, ...lists.leaf];
+  { const gk = geo.clone(); const tiles = new Float32Array(all.length);
+    const mesh = new THREE.InstancedMesh(gk, decalMat(map), all.length);
+    all.forEach(([tile, x, z, w, d, yaw, tint], i) => {
       const y = H(x, z, true), ex = 0.3; const gx = (H(x + ex, z, true) - H(x - ex, z, true)) / (2 * ex), gz = (H(x, z + ex, true) - H(x, z - ex, true)) / (2 * ex);
       const nrm = v.set(-gx, 1, -gz).normalize(); const qa = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm); q.setFromEuler(e.set(0, yaw, 0)); qa.multiply(q);
       m4.compose(new THREE.Vector3(x, y + 0.012 + i * 1e-6, z), qa, sc.set(d, 1, w)); mesh.setMatrixAt(i, m4); tiles[i] = tile; mesh.setColorAt(i, col.setScalar(tint));
     });
     gk.setAttribute('dTile', new THREE.InstancedBufferAttribute(tiles, 1));
     mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    group.add(mesh); meshes[k] = mesh;
-  }
+    group.add(mesh); meshes.all = mesh; }
   group.userData.meshes = meshes; group.userData.count = lists.matte.length + lists.wet.length + lists.leaf.length;
   return group;
 }
 // seasons and weather: leaves only in autumn (a few in winter), puddles darker and glossier in the rain
 export function setDecalWeather(group, season, weather) {
-  if (!group) return; const M = group.userData.meshes;
-  if (M.leaf) { M.leaf.visible = season === 'autumn' || season === 'winter'; M.leaf.material.opacity = season === 'winter' ? 0.5 : 1; }
-  if (M.wet) { M.wet.material.opacity = weather === 'rain' ? 1 : weather === 'snow' ? 0.4 : 0.75; M.wet.material.roughness = weather === 'rain' ? 0.04 : 0.12; }
+  DU.uLeaf.value = season === 'autumn' ? 1 : season === 'winter' ? 0.45 : 0;
+  DU.uWet.value = weather === 'rain' ? 1 : weather === 'snow' ? 0.4 : 0.75; DU.uWetR.value = weather === 'rain' ? 0.04 : 0.12;
 }

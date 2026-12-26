@@ -29,7 +29,7 @@ export function makeNightLights(plots, dress) {
     else if ((p.s * 7.3 + p.w * 3.1) % 1 < 0.3) addPool(q.x, q.z, 1.6, 0xc8955c);
   }
   // lantern strings: one pool under the middle of each, a halo on each lantern
-  if (dress) dress.traverse(o => { if (o.isInstancedMesh && (o.material === MAT.dressLanternR || o.material === MAT.dressLanternW)) { const m = new THREE.Matrix4(), v = new THREE.Vector3(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m); halos.push([v.clone(), 2.2, o.material === MAT.dressLanternR ? 0xff8a5a : 0xffe0b0]); if (i % 4 === 0) addPool(v.x, v.z, 2.2, o.material === MAT.dressLanternR ? 0xff9a6a : 0xffd8a0); } } });
+  const lim = dress && dress.userData.lanterns; if (lim) { const m = new THREE.Matrix4(), v = new THREE.Vector3(); for (let i = 0; i < lim.count; i++) { lim.getMatrixAt(i, m); v.setFromMatrixPosition(m); const red = lim.userData.lanterns[i] === 'R'; halos.push([v.clone(), 2.2, red ? 0xff8a5a : 0xffe0b0]); if (i % 4 === 0) addPool(v.x, v.z, 2.2, red ? 0xff9a6a : 0xffd8a0); } }
   G = new THREE.Group(); G.name = 'nightlights'; G.visible = false;
   const geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
   const pm = new THREE.MeshBasicMaterial({ map: radial(false), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, fog: true, toneMapped: false });

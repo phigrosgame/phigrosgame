@@ -45,7 +45,7 @@ const T0 = performance.now();
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.has('shot');
-const isPhone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+const isPhone = /Android|iPhone|iPad/i.test(navigator.userAgent) || Q.has('phone');
 const NATIVE = window.devicePixelRatio || 1;
 const resLevels = [0.7, 1, Math.min(NATIVE, 1.5), Math.min(NATIVE, 2), NATIVE];
 let resIdx = isPhone ? 2 : 3;
@@ -101,7 +101,7 @@ const WALKERS = [], KIDS = [];
 const OBST = [], placeFix = { walkerDropped: 0, polesMoved: 0 };
 // cats sit by walls and steps, out of the walkers' lanes
 const CAT_SPOTS = [[-38.3, -6.4, 1.2], [13.5, 29.6, 2.6], [64.5, -75.6, -1.5], [-187.5, -79.6, 1.6], [-99.3, 7.5, -1.4], [27.5, 61, 0.5], [-21, -62.5, 2.2], [-142.5, 30.5, 1.0], [48.5, -126, 3.0]];
-const FIXED_PROPS = [[5, 55.2, 0.6, '長椅'], [12, 55.2, 0.6, '長椅'], [19, 55.2, 0.6, '長椅'], [26, 55.2, 0.6, '長椅'], [31.4, 63.5, 0.7, '販賣機'], [31.4, 64.5, 0.7, '販賣機'], [19.4, 18.2, 0.7, '販賣機'], [19.4, 19.2, 0.7, '販賣機'], [19.4, 20.2, 0.7, '販賣機'], [3.6, 16.6, 0.3, '郵筒'], [46, -107.4, 0.7, '販賣機'], [46, -106.4, 0.7, '販賣機'], [-38.9, -9.7, 0.5, '籤箱'], [-46.2, -10.0, 0.4, '綁籤架'], [-196, -63, 1.0, '蹲踞'], [-210.45, -76, 0.9, '賽錢箱'], [-206.5, -76, 0.85, '香爐']].map(([x, z, r, what]) => ({ x, z, r, what, ok: true }));
+const FIXED_PROPS = [[5, 55.2, 0.6, '長椅'], [10.5, 55.2, 0.6, '長椅'], [21, 55.2, 0.6, '長椅'], [15.5, 55.2, 1.3, '大樹花壇'], [26, 55.2, 0.6, '長椅'], [31.4, 63.5, 0.7, '販賣機'], [31.4, 64.5, 0.7, '販賣機'], [19.4, 18.2, 0.7, '販賣機'], [19.4, 19.2, 0.7, '販賣機'], [19.4, 20.2, 0.7, '販賣機'], [3.6, 16.6, 0.3, '郵筒'], [46, -107.4, 0.7, '販賣機'], [46, -106.4, 0.7, '販賣機'], [-38.9, -9.7, 0.5, '籤箱'], [-46.2, -10.0, 0.4, '綁籤架'], [-196, -63, 1.0, '蹲踞'], [-210.45, -76, 0.9, '賽錢箱'], [-206.5, -76, 0.85, '香爐']].map(([x, z, r, what]) => ({ x, z, r, what, ok: true }));
 const pools = {}; const NOPOOL = new Set(Q.has('plaindecal') ? ['shade', 'grime'] : []);
 function poolMat(k) { return (k.startsWith('#') ? Sink.prototype.customMat[k] : MAT[k]) || MAT.dark; }
 function poolAdd(k, g) {
@@ -505,7 +505,7 @@ function applyAll() {
   if (!skyReady) { if (!scene.environment) return; initSky(renderer, scene); initFireworks(scene); skyReady = true; }
   if (SKY.festival) SKY.time = 'night';
   applySky(backdrop); fogBase.near = scene.fog.near; fogBase.far = scene.fog.far; fogForHeight(); setDecalWeather(decals, SKY.season, SKY.weather); setNight(SKY.time === 'night' ? 1 : SKY.time === 'dusk' ? 0.45 : 0); setFestival(SKY.festival, festGroup); setIndoorLight(Q.get('indoor') ? +Q.get('indoor') : SKY.time === 'night' ? 0.9 : SKY.time === 'dusk' ? 0.4 : 0.12);
-  { const f = { noon: [0.27, 0.3, 0.38], morning: [0.25, 0.26, 0.32], dusk: [0.22, 0.17, 0.22], night: [0.02, 0.03, 0.06] }[SKY.time]; const k = SKY.weather === 'sun' ? 1 : 0.6; setSkyFill(f[0] * k, f[1] * k, f[2] * k); }
+  { const f = { noon: [0.19, 0.22, 0.3], morning: [0.18, 0.19, 0.25], dusk: [0.16, 0.13, 0.18], night: [0.02, 0.03, 0.06] }[SKY.time]; const k = SKY.weather === 'sun' ? 1 : 0.6; setSkyFill(f[0] * k, f[1] * k, f[2] * k); }
   for (const c of chunks) if (c.style) setOpen(c);
   const b = id => document.getElementById(id); if (b('bTime')) { b('bTime').textContent = SKY.flow ? '時間流動 ' + clockStr() : '時間：' + T_NAME[SKY.time]; b('bWeather').textContent = W_NAME[SKY.weather]; b('bSeason').textContent = '季節：' + S_NAME[SKY.season]; b('bFest').classList.toggle('on', SKY.festival); }
 }
@@ -581,7 +581,7 @@ const spots = [
   { n: '屋頂高度', p: [0, 9, 20], yaw: 0, pitch: -0.12, fly: true },
   { n: '高處俯瞰', p: [-35, 48, 60], yaw: -0.55, pitch: -0.55, fly: true },
   { n: '廣場楓樹', p: [3.5, eye(3.5, 33), 33], yaw: -0.69, pitch: 0.16 },
-  { n: '神社', p: [-38.5, 0, -5], yaw: Math.PI / 2, pitch: 0.06 },
+  { n: '神社', p: [-33.5, eye(-33.5, -5), -5], yaw: Math.PI / 2, pitch: 0.08 },
   { n: '市場', p: [5, eye(5, 52), 52], yaw: -1.3, pitch: 0.04 },
   { n: '公園池塘', p: [-13.5, eye(-13.5, -61.5), -61.5], yaw: 0.8, pitch: -0.02 },
   { n: '水道邊步道', p: [-5, eye(-5, 17.3), 17.3], yaw: Math.PI / 2, pitch: 0.04 },
@@ -742,18 +742,23 @@ function streetPeople() {
   const stand = [[6.5, 53, Math.PI, 'Idle_LookAround_Loop'], [9.9, 53.2, Math.PI, 'Idle_Talking_Loop'], [16.8, 57.4, 0, 'Idle_Talking_Loop'], [17.3, 58.4, Math.PI, 'Yes'], [23.6, 53, Math.PI, 'PickUp_Table'], [27, 57.5, 0.4, 'Idle_TalkingPhone_Loop'],
     [10, 21, 2.2, 'Idle_Talking_Loop'], [10.8, 20.2, -0.9, 'Idle_FoldArms_Loop'], [-40.5, -4.2, Math.PI / 2, 'Idle_Loop'], [-1.6, -30.5, Math.PI / 2, 'Idle_LookAround_Loop'], [-20, -64.5, 0.3, 'Farm_Watering'], [-12.5, 16.2, 0, 'Idle_Loop'], [60, -75, -Math.PI / 2, 'Idle_TalkingPhone_Loop'], [47, -105, 0, 'Idle_LookAround_Loop']];
   stand.forEach(([x, z, yaw, clip], k) => { const P = makePerson({ seed: 700 + k, clip, outfit: k % 3 === 1 ? 'kimono' : k % 4 === 2 ? 'shop' : 'casual', pos: V3(x, z), yaw }); if (P) { scene.add(P.obj); persons.add(P); } });
-  for (const [x, z, a] of [[-31, -64, 0.4], [-16, -64, -0.4], [12, 55.2, 0], [19, 55.2, 0]]) { const P = makePerson({ seed: 900 + x, clip: 'Sitting_Idle_Loop', pos: V3(x + Math.sin(a) * 0.1, z + Math.cos(a) * 0.1), yaw: a + Math.PI, outfit: 'casual' }); if (P) { scene.add(P.obj); persons.add(P); } }
+  for (const [x, z, a] of [[-31, -64, 0.4], [-16, -64, -0.4], [10.5, 55.2, 0], [21, 55.2, 0]]) { const P = makePerson({ seed: 900 + x, clip: 'Sitting_Idle_Loop', pos: V3(x + Math.sin(a) * 0.1, z + Math.cos(a) * 0.1), yaw: a + Math.PI, outfit: 'casual' }); if (P) { scene.add(P.obj); persons.add(P); } }
 }
 // each person is one draw call: show only the ones that can matter (indoor people from near the door, at most 22 at once)
-const MAX_PPL = 22; const pplVis = []; let chatT = 0;
+const MAX_PPL = isPhone ? 14 : 18; const pplVis = []; let chatT = 0;
 const camFwdV = new THREE.Vector3(), camToP = new THREE.Vector3();
+// soft contact shadows under the people who are drawn (one instanced mesh, moved every frame)
+let pplShadow = null; const _shM = new THREE.Matrix4();
+function makePplShadow() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2); const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  pplShadow = new THREE.InstancedMesh(geo, m, 40); pplShadow.count = 0; pplShadow.frustumCulled = false; pplShadow.renderOrder = 2; scene.add(pplShadow); }
 function updatePeople(dt) {
   pplVis.length = 0; camera.getWorldDirection(camFwdV);
   const guided = !!(tour || SHOT); // during the guided tour and the stills, nobody stands right in front of the camera
   for (const P of persons) {
     const d = P.obj.position.distanceTo(camera.position); sph.set(P.obj.position, 1.2);
     let blocks = false; if (guided && !P.indoor && d < 4.5) { camToP.subVectors(P.obj.position, camera.position); camToP.y = 0; const f = camToP.normalize().dot(camFwdV.set(camFwdV.x, 0, camFwdV.z).normalize()); blocks = d < 1.8 || f > 0.88; }
-    const show = d > 0.75 && !blocks && d < (P.indoor ? 22 : 36) && (d < 3 || frustum.intersectsSphere(sph)) && !(P.hide && P.hide()); P.obj.visible = false; P._d = d; // never right in your face
+    const show = d > 0.75 && !blocks && d < (P.indoor ? (isPhone ? 11 : 15) : (isPhone ? 26 : 32)) && (d < 3 || frustum.intersectsSphere(sph)) && !(P.hide && P.hide()); P.obj.visible = false; P._d = d; // never right in your face
     if (show) pplVis.push(P); else if (P.path) P.update(dt);
   }
   pplVis.sort((a, b) => a._d - b._d);
@@ -761,6 +766,7 @@ function updatePeople(dt) {
   chatT -= dt; if (chatT <= 0) { chatT = 1.2; for (let a = 0; a < pplVis.length; a++) { const A = pplVis[a]; if (!A.path || A.indoor || A.talk > 0 || A.parent || !A.moving()) continue; for (let b = a + 1; b < pplVis.length; b++) { const B = pplVis[b]; if (!B.path || B.indoor || B.talk > 0 || B.parent || !B.moving()) continue; if (A.obj.position.distanceTo(B.obj.position) < 1.3 && Math.random() < 0.5) { const t = 4 + Math.random() * 4; A.chat(t, B.obj.position.x, B.obj.position.z); B.chat(t, A.obj.position.x, A.obj.position.z); break; } } } }
   const wet = SKY.weather === 'rain' || SKY.weather === 'snow'; for (const P of pplVis) setUmbrella(P, wet && !P.indoor && !P.seated && !P.clipName?.startsWith('Sit'));
   for (let k = 0; k < pplVis.length; k++) { const P = pplVis[k]; if (k < MAX_PPL) { P.obj.visible = true; P.update(dt); } else if (P.path) P.update(dt); }
+  if (!pplShadow) makePplShadow(); let ns = 0; for (let k = 0; k < Math.min(pplVis.length, MAX_PPL, 40); k++) { const o = pplVis[k].obj; if (pplVis[k].seated || /^Sit/.test(pplVis[k].clipName || '')) continue; const s2 = o.scale.x * 0.75; _shM.makeScale(s2, 1, s2 * 0.8).setPosition(o.position.x, o.position.y + 0.02, o.position.z); pplShadow.setMatrixAt(ns++, _shM); } pplShadow.count = ns; pplShadow.instanceMatrix.needsUpdate = true;
 }
 // ---------- offline: which background houses can be seen from walkable ground ----------
 function bakeVisibility(cands, fps) {
@@ -1121,7 +1127,7 @@ async function shots() {
     fogForHeight(); renderer.render(scene, camera); await new Promise(r => setTimeout(r, 300)); renderer.render(scene, camera);
     const i = renderer.info;
     if (Q.has('callbd')) { const bd = {}; scene.traverseVisible(o => { if (!o.isMesh && !o.isBatchedMesh) return; if (o.frustumCulled && o.geometry && o.geometry.boundingSphere) { sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (!frustum.intersectsSphere(sph)) return; } const t = (o.isBatchedMesh ? 'B' : o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'P' : 'M') + ':' + (o.userData.key || o.material.name || o.material.type); bd[t] = (bd[t] || 0) + 1; }); { const inSet = new Set([...persons].map(P => P.obj)); let orphan = 0, vis = 0, parts = 0; scene.traverse(o => { if (o.isSkinnedMesh) { parts++; let r = o; while (r.parent && r.parent !== scene) r = r.parent; if (!inSet.has(r)) orphan++; } }); console.log('PPL persons ' + persons.size + ' skinned ' + parts + ' orphan ' + orphan); }
-      { const own = {}; scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh) return; let r = o, tag = ''; while (r.parent && r.parent !== scene) { if (Object.keys(r.userData).length) tag = Object.keys(r.userData).join('+'); r = r.parent; } if (!tag) tag = Object.keys(r.userData).join('+') || ('top:' + (r.type) + ':' + r.children.length); own[tag] = (own[tag] || 0) + 1; }); console.log('OWN ' + JSON.stringify(own)); }
+      { const own = {}; scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh) return; let r = o, tag = ''; while (r.parent && r.parent !== scene) { if (Object.keys(r.userData).length) tag = Object.keys(r.userData).join('+'); r = r.parent; } if (!tag) tag = Object.keys(r.userData).join('+') || ('top:' + (r.type) + ':' + r.children.length); own[tag] = (own[tag] || 0) + 1; }); console.log('OWN ' + JSON.stringify(own)); const own2 = {}; scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh) return; if (o.frustumCulled && o.geometry && o.geometry.boundingSphere) { sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (!frustum.intersectsSphere(sph)) return; } const k = (o.name || '') + '|' + (o.material.name || '') + '|' + (o.material.map ? 'map' : '') + '|' + (o.material.emissive && o.material.emissive.getHex() ? 'em' : '') + '|' + o.geometry.attributes.position.count; own2[k] = (own2[k] || 0) + 1; }); console.log('OWN2 ' + JSON.stringify(Object.entries(own2).sort((a, b) => b[1] - a[1]).slice(0, 40))); }
       console.log('BD ' + Object.entries(bd).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ')); }
     console.log(`spot ${s.n}: ${(i.render.triangles / 1e6).toFixed(2)}M tris, ${i.render.calls} calls, fine ${fineCount}, people ${Math.min(MAX_PPL, pplVis.length)}, pools ${Object.keys(pools).length}`);
     if (Q.has('dbg')) { const b = { mesh: 0, inst: 0, obj: 0, batched: 0 }; const keys = {}; scene.traverse(o => { if (!o.visible) return; if (o.isBatchedMesh) b.batched++; else if (o.isInstancedMesh) { b.inst++; } else if (o.isMesh) { b.mesh++; const k = (o.material && (o.material.name || o.material.type)); keys[k] = (keys[k] || 0) + 1; } }); console.log('dbg', JSON.stringify(b), JSON.stringify(keys)); if (MAT.shade && window.__save) await window.__save('atlas.png', MAT.shade.map.image.toDataURL());

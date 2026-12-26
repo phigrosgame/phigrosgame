@@ -228,6 +228,7 @@ export function plantChunks() {
   }
   // market plaza corners, park, along the south street
   add('maple-mk1', 4.5, 2.5, 64, 3.5, (S, lv) => maple(S, lv, 4.5, 64, { scale: 0.85, tiles: [FT.MAPLE_G, FT.MAPLE_Y], litter: true }), 82000);
+  add('maple-mk3', 15.5, 4, 55.2, 6, (S, lv) => maple(S, lv, 15.5, 55.2, { scale: 1.35, tiles: [FT.MAPLE_Y, FT.MAPLE_Y, FT.MAPLE_R], litter: true, planter: true }), 82150); // the market's big tree, the plaza's centrepiece
   add('maple-mk2', 30.5, 2.5, 47.5, 3.5, (S, lv) => maple(S, lv, 30.5, 47.5, { scale: 0.8, tiles: [FT.MAPLE_R, FT.MAPLE_Y], litter: true }), 82100);
   const pk = STREETS.find(s => s.id === 'PL3');
   add('park-maple1', -31, 4, -76, 4, (S, lv) => maple(S, lv, -31, -76, { y: pk.h(-31, -76), scale: 1.05, tiles: [FT.MAPLE_R, FT.MAPLE_R, FT.MAPLE_Y], litter: true }), 82200);

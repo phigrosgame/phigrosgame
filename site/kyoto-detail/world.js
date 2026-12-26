@@ -11,6 +11,48 @@ import { grassTuft, ivyPatch, PLANT_RESERVED } from './plants.js';
 export function initWorldParts() {
   regInst('paver', wornPaver(), MAT.slab);
   const g2 = new Geo(); g2.cbox(new THREE.Matrix4(), 1, 1, 1, 0.1); regInst('block', g2.geometry(), MAT.stone);
+  MAT.bgFacade = bgFacadeMat();
+}
+// painted facades for the background houses (instead of plain plaster boxes): a 24 m strip of town fronts — lattice
+// and sliding doors below, a tiled eave, plaster with slatted or lattice windows above, downpipes between houses.
+// Sampled by world position along the wall, so neighbouring houses show different fronts.
+function bgFacadeMat() {
+  const PX = 85, W = 24 * PX, Hh = 8 * PX, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
+  let sd = 5150; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const Y = m => Hh - m * PX; // canvas y for a height in metres
+  const plaster = ['#d8d0c0', '#e2dccf', '#cfc4ae', '#c9c1b4', '#d9c9a8'], woods = ['#4a3426', '#5b4030', '#3a2a20', '#6a4c34'];
+  let x = 0;
+  while (x < W) {
+    const w = Math.min(W - x, Math.round((5 + r() * 4) * PX)), pl = plaster[Math.floor(r() * plaster.length)], wd = woods[Math.floor(r() * woods.length)], kind = r();
+    g.fillStyle = pl; g.fillRect(x, 0, w, Hh);
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.05})`; g.fillRect(x + r() * w, r() * Hh, 2 + r() * 6, 2 + r() * 6); }
+    // ground floor (0.3 to 3.0 m above the box bottom)
+    if (kind < 0.6) { g.fillStyle = wd; g.fillRect(x, Y(3.0), w, 2.7 * PX); g.fillStyle = 'rgba(0,0,0,0.35)'; for (let lx = x + 4; lx < x + w; lx += 9) g.fillRect(lx, Y(2.9), 3, 2.5 * PX); g.fillStyle = 'rgba(255,240,210,0.12)'; for (let b = x; b < x + w; b += 1.75 * PX) g.fillRect(b, Y(3.0), 4, 2.7 * PX); }
+    else if (kind < 0.85) { g.fillStyle = '#2a2e33'; g.fillRect(x + 0.3 * PX, Y(2.8), w - 0.6 * PX, 2.4 * PX); g.fillStyle = '#8a959c'; for (let b = x + 0.3 * PX; b < x + w - 0.3 * PX; b += 0.9 * PX) g.fillRect(b, Y(2.8), 5, 2.4 * PX); g.fillStyle = '#5a4030'; g.fillRect(x, Y(0.6), w, 0.3 * PX); }
+    else { g.fillStyle = '#8f9497'; g.fillRect(x + 0.3 * PX, Y(2.9), w - 0.6 * PX, 2.5 * PX); g.fillStyle = 'rgba(0,0,0,0.25)'; for (let yy = Y(2.9); yy < Y(0.4); yy += 7) g.fillRect(x + 0.3 * PX, yy, w - 0.6 * PX, 2); }
+    // eave line with its shadow
+    g.fillStyle = '#3c4146'; g.fillRect(x, Y(3.35), w, 0.32 * PX); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x, Y(3.03), w, 0.25 * PX);
+    for (let t = x; t < x + w; t += 14) { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(t, Y(3.35), 6, 0.32 * PX); }
+    // upper floor windows
+    const up = r(); const nwin = Math.max(1, Math.floor(w / (2.2 * PX)));
+    for (let k = 0; k < nwin; k++) { const cx = x + (k + 0.5) * w / nwin, ww = 1.3 * PX, wh = up < 0.5 ? 0.7 * PX : 1.1 * PX, wy = Y(up < 0.5 ? 4.6 : 5.0);
+      g.fillStyle = up < 0.5 ? '#3a2e26' : '#2a3036'; g.fillRect(cx - ww / 2, wy, ww, wh);
+      if (up < 0.5) { g.fillStyle = pl; for (let s2 = cx - ww / 2 + 6; s2 < cx + ww / 2 - 4; s2 += 12) g.fillRect(s2, wy, 6, wh); } // 虫籠窓 slats
+      else { g.fillStyle = '#6a4c34'; for (let s2 = cx - ww / 2; s2 <= cx + ww / 2; s2 += ww / 4) g.fillRect(s2, wy, 4, wh); g.fillRect(cx - ww / 2, wy + wh / 2, ww, 4); g.fillStyle = 'rgba(200,220,235,0.25)'; g.fillRect(cx - ww / 2 + 4, wy + 4, ww - 8, wh / 2 - 8); }
+      if (r() < 0.3) { g.fillStyle = '#e8e8e4'; g.fillRect(cx + ww / 2 + 8, wy + wh - 30, 44, 32); g.fillStyle = '#888'; for (let k2 = 0; k2 < 5; k2++) g.fillRect(cx + ww / 2 + 12, wy + wh - 26 + k2 * 6, 36, 2); } // air-con unit
+    }
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, Y(7.9), w, 0.2 * PX); // roof shadow line
+    g.fillStyle = '#5a5f63'; g.fillRect(x + w - 8, Y(6.5), 6, 6.2 * PX); // downpipe
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x, Y(0.6), w, 0.3 * PX); // splash dirt at the foot
+    x += w;
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+  vec4 sampledDiffuseColor = texture2D( map, vec2( ( abs( vBkN.x ) > 0.5 ? vBkP.z : vBkP.x ) / 24.0 + floor( ( vBkP.x + vBkP.z ) / 60.0 ) * 0.37, clamp( vMapUv.y / 8.0, 0.0, 1.0 ) ) );
+  diffuseColor *= sampledDiffuseColor;`); };
+  m.customProgramCacheKey = () => 'bgfac';
+  return m;
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function wornPaver() { // 石畳: rounded, worn-down edges and a slightly dished top (shared by every paver; each is scaled and turned differently)
@@ -237,7 +279,14 @@ function stall(S, M, lv) {
 function market(lv) {
   const S = new Sink(); setSeed(72500);
   for (let x = 6.5; x < 30; x += 3.4) { stall(S, at(new THREE.Matrix4(), x, 0, 50.2), lv); if (x < 26) stall(S, at(new THREE.Matrix4(), x + 1.7, 0, 60.2, 0, Math.PI, 0), lv); }
-  if (lv) { for (const [x, z, r] of [[5, 55.2, 0], [12, 55.2, 0], [19, 55.2, 0], [26, 55.2, 0]]) bench(S, at(new THREE.Matrix4(), x, 0, z, 0, r, 0)); vending(S, at(new THREE.Matrix4(), 31.4, 0, 63.5, 0, -Math.PI / 2, 0), 2); }
+  // market gate on the north side: two posts, a tiled beam, a big lit sign and a row of paper lanterns
+  { const G = at(new THREE.Matrix4(), 16.5, 0, 65.4); const span = 9.5;
+    for (const sx of [-span / 2, span / 2]) { S.g('dark').cbox(at(G, sx, 2.4, 0), 0.32, 4.8, 0.32, 0.02); S.g('stone').cbox(at(G, sx, 0.15, 0), 0.5, 0.3, 0.5, 0.03); }
+    S.g('dark').cbox(at(G, 0, 4.55, 0), span + 0.9, 0.28, 0.36, 0.02); S.g('dark').cbox(at(G, 0, 4.05, 0), span, 0.16, 0.22, 0.02);
+    S.g('tile').cbox(at(G, 0, 4.85, 0, 0.0, 0, 0), span + 1.4, 0.14, 0.9, 0.03);
+    if (lv) { carvedBoard(S, at(G, 0, 4.3, 0.2), '市場', { size: 0.62, wood: 'blackLacquer', ink: 'gold', frame: 'gold' }); carvedBoard(S, at(G, 0, 4.3, -0.2, 0, Math.PI, 0), '市場', { size: 0.62, wood: 'blackLacquer', ink: 'gold', frame: 'gold' });
+      for (let k = 0; k < 8; k++) { const x = -span / 2 + 0.8 + k * (span - 1.6) / 7; S.g('wire').cyl(at(G, x, 3.88, 0), 0.004, 0.004, 0.2, 3); const lg = new THREE.SphereGeometry(0.16, 12, 9); lg.scale(1, 1.3, 1); S.g('paperGlow').add(at(G, x, 3.6, 0), lg); lg.dispose(); } } }
+  if (lv) { for (const [x, z, r] of [[5, 55.2, 0], [10.5, 55.2, 0], [21, 55.2, 0], [26, 55.2, 0]]) bench(S, at(new THREE.Matrix4(), x, 0, z, 0, r, 0)); vending(S, at(new THREE.Matrix4(), 31.4, 0, 63.5, 0, -Math.PI / 2, 0), 2); }
   return S;
 }
 // park on the north side: grass, a pond with stone rim and a red arched bridge, gravel paths, lantern, benches
@@ -313,6 +362,10 @@ function shrine(lv) {
   S.g('redLacquer').cbox(at(T, 0, 3.32, 0), 4.0, 0.2, 0.26, 0.02);
   S.g('redLacquer').cbox(at(T, 0, 3.08, 0), 0.16, 0.32, 0.14, 0.02); // gakuzuka
   carvedBoard(S, at(T, 0, 3.1, 0.1), '小森神社', { size: 0.14, vertical: true, wood: 'blackLacquer', ink: 'gold', frame: 'gold' });
+  // 千本鳥居: a short tunnel of small vermilion torii along the approach, from the big torii to the hall
+  for (let k = 0; k < 6; k++) { const Tk = at(new THREE.Matrix4(), -40.0 - k * 0.62, y0, -5, 0, Math.PI / 2, 0); const s2 = 1 - k * 0.02;
+    for (const sx of [-0.78, 0.78]) { S.g('redLacquer').cyl(at(Tk, sx * s2, 1.18 * s2, 0), 0.06, 0.055, 2.36 * s2, 10); S.g('blackLacquer').cyl(at(Tk, sx * s2, 0.08, 0), 0.075, 0.075, 0.16, 10); }
+    S.g('redLacquer').cbox(at(Tk, 0, 1.95 * s2, 0), 1.85 * s2, 0.08, 0.07, 0.01); S.g('blackLacquer').cbox(at(Tk, 0, 2.28 * s2, 0), 2.2 * s2, 0.1, 0.14, 0.01); S.g('redLacquer').cbox(at(Tk, 0, 2.2 * s2, 0), 2.1 * s2, 0.08, 0.11, 0.01); }
   // shimenawa rope with shide
   const rope = []; for (let k = 0; k <= 10; k++) { const t = k / 10; rope.push(new THREE.Vector3(-1.1 + 2.2 * t, 2.62 - Math.sin(Math.PI * t) * 0.18, 0.12).applyMatrix4(T)); }
   S.g('rope').tube(rope, 0.06, 8, false, 30);
@@ -474,9 +527,9 @@ export function groundAndTown(footprints, keep) {
       const y = Math.min(Hg(x, z), Hg(x + w, z + d)); const top = rr(4.4, 6.4); const rise = d / 2 * 0.45;
       cands.push({ x0: x, x1: x + w, z0: z, z1: z + d, y, top, rise });
       if ((keep && !keep.has(cands.length - 1)) || x < -85) { x += w + (chance(0.15) ? rr(1, 3) : 0.05); continue; } // west of x -85 is the new district now
-      const flat = chance(0.12), alongZ = !flat && chance(0.4), rk = pick(['roofslab', 'roofslab', 'roofslabB', 'roofslabK', 'roofslabD']), wallK = pick(['plaster', 'plaster', 'stucco', 'plaster']);
+      const flat = chance(0.12), alongZ = !flat && chance(0.4), rk = pick(['roofslab', 'roofslab', 'roofslabK']), wallK = pick(['plaster', 'plaster', 'stucco', 'plaster']);
       const tt = flat ? top + rr(1.5, 3.5) : top;
-      S.g(MAT[wallK] ? wallK : 'plaster').box(at(new THREE.Matrix4(), x + w / 2, y + tt / 2 - 0.3, z + d / 2), w - 0.1, tt + 0.6, d - 0.2);
+      S.g(flat ? 'concrete' : 'bgFacade').box(at(new THREE.Matrix4(), x + w / 2, y + tt / 2 - 0.3, z + d / 2), w - 0.1, tt + 0.6, d - 0.2);
       if (flat) { // small modern block: flat roof with a parapet, air-con units, a water tank
         S.g('concrete').box(at(new THREE.Matrix4(), x + w / 2, y + tt + 0.35, z + d / 2), w, 0.12, d - 0.1);
         for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) S.g('white').box(at(new THREE.Matrix4(), x + rr(1, w - 1), y + tt + 0.65, z + rr(1, d - 1)), 0.8, 0.55, 0.3);

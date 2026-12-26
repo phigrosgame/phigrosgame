@@ -51,13 +51,13 @@ export function styleFor(p, idx) {
   setSeed(9000 + idx * 7919);
   const s = {};
   const special = p.kind === 'ramen' || p.kind === 'wagashi';
-  s.type = special ? 'machiya2' : p.alley ? pick(['machiya1', 'machiya2low', 'machiya2low', 'nagaya']) : pick(['machiya2', 'machiya2', 'machiya2', 'machiya2', 'machiya2low', 'machiya2tall', 'machiya2tall', 'machiya1', 'modern3']);
+  s.type = special ? 'machiya2' : p.alley ? pick(['machiya1', 'machiya2low', 'machiya2low', 'nagaya']) : pick(['machiya2', 'machiya2', 'machiya2', 'machiya2', 'machiya2low', 'machiya2tall', 'machiya2tall', 'machiya1', 'modern3', 'modern3']);
   s.h1 = rr(2.7, 3.0); s.h2 = s.type === 'machiya2low' ? rr(1.8, 2.0) : s.type === 'machiya2tall' ? rr(2.5, 2.8) : rr(2.15, 2.4);
   s.shop = special || (!p.alley && chance(0.5)) || (p.bar);
   s.lower = s.type.startsWith('modern') ? pick(['glass', 'shutter']) : pick(['lattice', 'lattice', 'mix', 'plaster', 'koma']);
   s.upper = pick(['mushiko', 'mushiko', 'lattice', 'glass']);
-  s.wall = pick(['stucco', 'stucco', 'clay', 'plaster']);
-  s.wood = pick(['cedar', 'cedar', 'dark', 'darkGrey', 'cedarNew']);
+  s.wall = pick(['stucco', 'stucco', 'clay', 'plaster', 'clayOchre', 'plasterGrey']);
+  s.wood = pick(['cedar', 'dark', 'darkGrey', 'cedarNew', 'cedarNew', 'hinoki', 'bengara']);
   s.tile = chance(0.3) ? 'tileNew' : 'tile';
   s.setback = !special && !p.alley && chance(0.16) ? rr(0.9, 1.8) : 0;
   s.udatsu = s.type.startsWith('machiya2') && chance(0.25);

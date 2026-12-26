@@ -34,11 +34,14 @@ defMat('canal', 'mossy_stone_wall', 0xa9a79d, 2.4);
 defMat('slab', 'brushed_concrete', 0xc9c5bd, 1.6, {}, { worldUV: true });
 defMat('curb', 'brushed_concrete', 0xb0aba3, 1.2);
 defMat('yakisugi', 'japanese_wooden_wall', 0xffffff, 1.8);
-defMat('cedar', 'japanese_cedar_planks', 0x6e5440, 1.6);
+defMat('cedar', 'japanese_cedar_planks', 0x685548, 1.6);
 defMat('cedarNew', 'japanese_cedar_planks', 0x8a6a50, 1.6);
 defMat('hinoki', 'hinoki_planks', 0xc1a888, 1.5);
-defMat('dark', 'dark_wood', 0x7a604b, 1.2);
+defMat('dark', 'dark_wood', 0x74604f, 1.2);
 defMat('darkGrey', 'dark_wood', 0x857a70, 1.2);
+defMat('bengara', 'japanese_cedar_planks', 0xa0482e, 1.6); // 弁柄 red-ochre painted lattice
+defMat('clayOchre', 'clay_plaster', 0xc9a26a, 2.0); // 黄土 earthen wall
+defMat('plasterGrey', 'plastered_wall', 0xa9a6a0, 2.5);
 defMat('stucco', 'white_stucco', 0xf2ede2, 2.5);
 defMat('clay', 'clay_plaster', 0xb9b3a8, 2.2);
 defMat('plaster', 'plastered_wall', 0xc9c4ba, 2.5);

@@ -91,16 +91,30 @@ function prepUBC(scene, hairG, styles, waistY, sex) {
       const nx = b.N[i * 3], ny = b.N[i * 3 + 1], nz = b.N[i * 3 + 2], inf = 0.008; b.P[i * 3] += nx * inf; b.P[i * 3 + 1] += ny * inf; b.P[i * 3 + 2] += nz * inf;
       if (sex === 'f' && y > 1.12 && y < 1.46 && z > 0.06) { const t = Math.min(1, Math.min(y - 1.12, 1.46 - y) / 0.08); b.P[i * 3 + 2] = z - (z - 0.075) * 0.62 * t; } } } }
   for (const o of extra) { const n = o.material.name || ''; if (/Eye/i.test(n)) { base.push(gather(o, 6)); eyeTex = o.material.map; } else { base.push(gather(o, 7)); browTex = o.material.map; } }
-  const variants = styles.map(st => {
+  // lower garment shells (a flared tube on the pelvis bone, region 9) baked into the merged geometry, so a skirt or
+  // the lower part of a kimono costs no extra draw call
+  const pelIdx = Math.max(0, bones.indexOf('pelvis')); scene.updateMatrixWorld(true);
+  const shell = kind => {
+    const prof = kind === 'robe' ? [[0.165, waistY + 0.05], [0.19, waistY - 0.15], [0.205, 0.45], [0.2, 0.07]] : [[0.165, waistY + 0.02], [0.2, waistY - 0.15], [0.25, 0.6], [0.255, 0.56]];
+    const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 20); g.scale(1.12, 1, 0.9); g.translate(0, 0, -0.01);
+    const n = g.attributes.position.count; const P = Float32Array.from(g.attributes.position.array), N = Float32Array.from(g.attributes.normal.array), U = new Float32Array(n * 2), J = new Uint16Array(n * 4), W = new Float32Array(n * 4), R = new Float32Array(n).fill(9);
+    for (let i = 0; i < n; i++) { J[i * 4] = pelIdx; W[i * 4] = 1; }
+    const idx = Array.from(g.index.array); const back = []; for (let i = 0; i < idx.length; i += 3) back.push(idx[i], idx[i + 2], idx[i + 1]); // both sides
+    return { P, N, U, J, W, R, idx: idx.concat(back), n };
+  };
+  const shells = { skirt: shell('skirt'), robe: shell('robe') };
+  const variants = [];
+  for (const st of styles) for (const low of ['', 'skirt', 'robe']) {
     const parts = base.slice(); const hs = hairG[st]; const list = st === 'Beard' ? [hairG.Buzzed, hairG.Beard] : [hs];
     for (const hg of list) { if (!hg) continue; hg.scene.traverse(o => { if (!o.isSkinnedMesh) return; const remap = o.skeleton.bones.map(b => Math.max(0, bones.indexOf(b.name))); parts.push(gather(o, 8, remap)); }); }
+    if (low) parts.push(shells[low]);
     let n = 0; for (const p of parts) n += p.n; const g = new THREE.BufferGeometry();
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), J = new Uint16Array(n * 4), W = new Float32Array(n * 4), R = new Float32Array(n); const idx = []; let off = 0;
     for (const p of parts) { P.set(p.P, off * 3); N.set(p.N, off * 3); U.set(p.U, off * 2); J.set(p.J, off * 4); W.set(p.W, off * 4); R.set(p.R, off); for (const i of p.idx) idx.push(off + i); off += p.n; }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.setAttribute('region', new THREE.BufferAttribute(R, 1)); g.setIndex(idx); g.computeBoundingSphere();
-    return { geo: g, style: st };
-  });
+    variants.push({ geo: g, style: st, low });
+  }
   for (const o of extra) o.parent && o.parent.remove(o);
   scene.updateMatrixWorld(true); const pel = body.skeleton.bones.find(b => b.name === 'pelvis'); const pelvisInv = pel ? pel.matrixWorld.clone().invert() : new THREE.Matrix4();
   return { scene, body, variants, bodyTex: body.material.map, eyeTex, browTex, sex, pelvisInv, waistY };
@@ -122,6 +136,7 @@ function ubcMaterial(T, C) {
   else if ( rg == 3 ) { col = cHip * fab; if ( vBind.y > waistY - 0.045 ) col = vec3( 0.12, 0.09, 0.07 ); }
   else if ( rg == 4 ) { col = flags.y > 0.5 ? tB.rgb * cSkin : cShin * fab; if ( flags.y < 0.5 && vBind.y < 0.13 ) col *= 0.8; }
   else if ( rg == 5 ) col = cShoe * ( 0.8 + 0.3 * lum );
+  else if ( rg == 9 ) col = ( flags.z > 0.5 ? cTop : cHip ) * ( 0.88 + 0.12 * sin( vBind.x * 60.0 + vBind.z * 40.0 ) );
   if ( flags.z > 0.5 && ( rg == 1 || rg == 3 ) && vBind.y > 0.93 && vBind.y < 1.1 ) col = cObi * fab;
   if ( flags.w > 0.5 && ( rg == 1 || rg == 3 || rg == 4 ) && vBindN.z > 0.15 && vBind.z > 0.0 && vBind.y > 0.55 && vBind.y < 1.32 ) col = cApron * fab;
   vec4 diffuseColor = vec4( col, opacity );`).replace('vec4 diffuseColor = vec4( diffuse, opacity );', '');
@@ -136,21 +151,15 @@ function makeUBC(opts) {
   const fem = opts.sex ? opts.sex === 'f' : r1() < 0.5; const T = fem ? UB.female : UB.male; if (!T) return null;
   const role = opts.outfit || 'casual';
   const C = { skin: pick2(SKINT), hair: role === 'kimono' && fem ? pick2(HAIRC.slice(0, 4)) : pick2(HAIRC), shoe: pick2(CLOTH.shoe), neckY: fem ? 1.4 : 1.47 };
-  let vi = Math.floor(r1() * T.variants.length);
-  if (role === 'kimono') { const k = pick2(CLOTH.kimono); Object.assign(C, { top: k, arm: k, hip: k, shin: k, longSleeve: true, obi: pick2(CLOTH.obi), shoe: '#3a2a1e', robe: true }); if (fem) vi = r1() < 0.5 ? 1 : 0; }
+  let si = Math.floor(r1() * (T.variants.length / 3));
+  if (role === 'kimono') { const k = pick2(CLOTH.kimono); Object.assign(C, { top: k, arm: k, hip: k, shin: k, longSleeve: true, obi: pick2(CLOTH.obi), shoe: '#3a2a1e', robe: true }); if (fem) si = r1() < 0.5 ? 1 : 0; }
   else if (role === 'cook') Object.assign(C, { top: '#f2f0ea', arm: '#f2f0ea', hip: '#2a2a2e', shin: '#2a2a2e', longSleeve: r1() < 0.5, apron: true, apronC: '#3a3f4a' });
   else if (role === 'shop') { const t = pick2(CLOTH.top); Object.assign(C, { top: t, arm: t, hip: pick2(CLOTH.bottom), shin: '', longSleeve: r1() < 0.6, apron: true, apronC: pick2(['#2f3e6a', '#5a3a2a', '#3d5a4a', '#1f2430']) }); C.shin = C.hip; }
   else { const t = pick2(CLOTH.top), b = pick2(CLOTH.bottom); Object.assign(C, { top: t, arm: t, hip: b, shin: b, longSleeve: r1() < 0.5 }); if (fem && r1() < 0.45) { C.skinShin = true; C.skirt = true; C.hip = pick2(['#3a3a4a', '#7a5a4a', '#2a2a2a', '#a88a6a', '#4a5a7a', '#8a3a3a']); } }
   if (C.apron) C.apron = C.apronC;
   const obj = SkeletonUtils.clone(T.scene); let sk = null; obj.traverse(o => { if (o.isSkinnedMesh) sk = o; });
-  sk.geometry = T.variants[vi].geo; sk.userData.sharedGeom = true;
-  const mat = ubcMaterial(T, C); sk.material = mat; sk.frustumCulled = false;
-  if (C.robe || C.skirt) { // a skirt or the lower part of a kimono: a flared tube carried by the pelvis bone
-    const prof = C.robe ? [[0.165, T.waistY + 0.05], [0.19, T.waistY - 0.15], [0.205, 0.45], [0.2, 0.07]] : [[0.165, T.waistY + 0.02], [0.2, T.waistY - 0.15], [0.25, 0.6], [0.255, 0.56]];
-    const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 20); g.scale(1.12, 1, 0.9); g.translate(0, 0, -0.01); g.applyMatrix4(T.pelvisInv);
-    const sm = new THREE.MeshStandardMaterial({ color: C.robe ? C.top : C.hip, roughness: 0.85, side: THREE.DoubleSide }); patchBake(sm);
-    let pel = null; obj.traverse(o => { if (o.isBone && o.name === 'pelvis') pel = o; }); if (pel) { const m = new THREE.Mesh(g, sm); m.frustumCulled = false; pel.add(m); mat.userData.extra = [sm, g]; }
-  }
+  sk.geometry = T.variants[si * 3 + (C.robe ? 2 : C.skirt ? 1 : 0)].geo; sk.userData.sharedGeom = true;
+  const mat = ubcMaterial(T, C); sk.material = mat; sk.frustumCulled = true; sk.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 2.1); // off-screen people are not drawn (a sphere big enough for any pose)
   return { obj, mat };
 }
 export function makePerson(opts) {
