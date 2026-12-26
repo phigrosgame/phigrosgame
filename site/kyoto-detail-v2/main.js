@@ -14,7 +14,7 @@ import { initWorldParts, pavingChunks, canalChunks, specialChunks, groundAndTown
 import { westChunks, westGround, makeTram, updateTram, BELL, RIVER_WATER } from './west.js';
 import { makeBackdrop } from './backdrop.js';
 import { bake, patchScene, patchBake, SUN, setIndoorLight, setSkyFill } from './bake.js';
-import { SKY, initSky, applySky, updateSky, isOpen, initFireworks, setFestival, setBaseBg } from './sky.js';
+import { SKY, initSky, applySky, updateSky, isOpen, initFireworks, setFestival, setBaseBg, setGlowScale } from './sky.js';
 import { makeFestival } from './festival.js';
 import { plaqueMat } from './house.js';
 import { roleOf } from './rooms.js';
@@ -27,6 +27,8 @@ import { makeDecals, setDecalWeather } from './decals.js';
 import { makeStreetDress, updateDress, DRESS_OBST } from './streetdress.js';
 import { makeNightLights, setNight } from './nightlights.js';
 import { loadExtras } from './extras.js';
+import { Post } from './post.js';
+import { makeMood } from './mood.js';
 window.sfx = (n, at) => sfx0(n, at, pos);
 addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
 
@@ -58,6 +60,8 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const FOG = new THREE.Color(0xc4d3e0); scene.fog = new THREE.Fog(FOG, 45, 380); scene.background = FOG.clone();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 1500); camera.rotation.order = 'YXZ';
+// screen-space post processing, only drawn when the current look asks for it (dusk / rain / night / a mood)
+const post = new Post(renderer, camera, { scale: isPhone ? 0.75 : 1 });
 
 function prog(f, t) { if (Q.has('timing')) console.log('PHASE ' + Math.round(performance.now() - T0) + ' ' + arguments[1]); $('bar').firstChild.style.width = (f * 100).toFixed(0) + '%'; $('lt').textContent = t + '　' + Math.round(f * 100) + '%'; }
 
@@ -365,7 +369,7 @@ const _dp = new THREE.Vector3();
   el('bPhoto').onclick = () => togglePhoto(true); el('phExit').onclick = () => { togglePhoto(false); PHOTO.fov = 62; PHOTO.roll = 0; cv.style.filter = ''; el('phFov').value = 62; el('phRoll').value = 0; el('phFilter').value = 'none'; };
   el('phFov').oninput = e => { PHOTO.fov = +e.target.value; }; el('phRoll').oninput = e => { PHOTO.roll = +e.target.value * Math.PI / 180; };
   el('phFilter').onchange = e => { cv.style.filter = e.target.value === 'none' ? '' : e.target.value; };
-  el('phShot').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.filter = cv.style.filter || 'none'; g.drawImage(cv, 0, 0); const a = document.createElement('a'); a.download = '京都街區_' + Date.now() + '.jpg'; a.href = c.toDataURL('image/jpeg', 0.92); a.click(); window.sfx && window.sfx('shutter'); const t = document.createElement('canvas'); t.width = 320; t.height = Math.round(320 * c.height / c.width); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); addPhoto(t.toDataURL('image/jpeg', 0.7)); notePhoto(); };
+  el('phShot').onclick = () => { draw(); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.filter = cv.style.filter || 'none'; g.drawImage(cv, 0, 0); const a = document.createElement('a'); a.download = '京都街區_' + Date.now() + '.jpg'; a.href = c.toDataURL('image/jpeg', 0.92); a.click(); window.sfx && window.sfx('shutter'); const t = document.createElement('canvas'); t.width = 320; t.height = Math.round(320 * c.height / c.width); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); addPhoto(t.toDataURL('image/jpeg', 0.7)); notePhoto(); };
 }
 // automatic quality: if the frame rate stays low, render at a lower resolution (and back up when there is room);
 // pressing the resolution button turns this off
@@ -373,7 +377,7 @@ let autoRes = !SHOT, fpsAcc = 0, fpsN = 0, fpsT = 0;
 function autoQuality(dt) {
   if (!autoRes) return; fpsAcc += dt; fpsN++; fpsT += dt; if (fpsT < 2.5) return;
   const fps = fpsN / fpsAcc; fpsAcc = fpsN = fpsT = 0;
-  if (fps < 26 && resIdx > 0) { resIdx--; renderer.setPixelRatio(resLevels[resIdx]); renderer.setSize(innerWidth, innerHeight); resLabel(); }
+  if (fps < 26 && resIdx > 0) { resIdx--; renderer.setPixelRatio(resLevels[resIdx]); renderer.setSize(innerWidth, innerHeight); resLabel(); if (mood.postOn) post.lower(); }
   else if (fps > 55 && resIdx < (isPhone ? 3 : resLevels.length - 1)) { resIdx++; renderer.setPixelRatio(resLevels[resIdx]); renderer.setSize(innerWidth, innerHeight); resLabel(); }
 }
 // ---------- speed and the automatic guided walk ----------
@@ -502,13 +506,19 @@ let decals = null, dress = null, nightL = null;
 // the higher you fly, the further the haze starts (street level keeps its depth, the aerial view keeps the town)
 const fogBase = { near: 45, far: 380 };
 function fogForHeight() { if (!scene.fog) return; const hf = 1 + Math.max(0, camera.position.y - 12) / 22; scene.fog.near = fogBase.near * hf; scene.fog.far = fogBase.far * hf; }
+// looks: S4 dusk and S6 night hang off the time of day, S5 rain off the weather, S2/S8/S9 are the 氛圍 option
+const mood = makeMood({ scene, renderer, SKY, MAT, SUN, bake, setSkyFill, setIndoorLight, setGlowScale, fogBase, fogForHeight, post, isPhone });
+function draw() { if (mood.postOn) post.render(scene, camera, mood.post); else renderer.render(scene, camera); }
 function applyAll() {
   if (!skyReady) { if (!scene.environment) return; initSky(renderer, scene); initFireworks(scene); skyReady = true; }
   if (SKY.festival) SKY.time = 'night';
+  mood.restore();
   applySky(backdrop); fogBase.near = scene.fog.near; fogBase.far = scene.fog.far; fogForHeight(); setDecalWeather(decals, SKY.season, SKY.weather); setNight(SKY.time === 'night' ? 1 : SKY.time === 'dusk' ? 0.45 : 0); setFestival(SKY.festival, festGroup); setIndoorLight(Q.get('indoor') ? +Q.get('indoor') : SKY.time === 'night' ? 0.9 : SKY.time === 'dusk' ? 0.45 : 0.32);
   { const f = { noon: [0.19, 0.22, 0.3], morning: [0.18, 0.19, 0.25], dusk: [0.16, 0.13, 0.18], night: [0.02, 0.03, 0.06] }[SKY.time]; const k = SKY.weather === 'sun' ? 1 : 0.6; setSkyFill(f[0] * k, f[1] * k, f[2] * k); }
+  mood.apply();
   for (const c of chunks) if (c.style) setOpen(c);
-  const b = id => document.getElementById(id); if (b('bTime')) { b('bTime').textContent = SKY.flow ? '時間流動 ' + clockStr() : '時間：' + T_NAME[SKY.time]; b('bWeather').textContent = W_NAME[SKY.weather]; b('bSeason').textContent = '季節：' + S_NAME[SKY.season]; b('bFest').classList.toggle('on', SKY.festival); }
+  const b = id => document.getElementById(id); if (b('bTime')) { b('bTime').textContent = SKY.flow ? '時間流動 ' + clockStr() : '時間：' + T_NAME[SKY.time]; b('bWeather').textContent = W_NAME[SKY.weather]; b('bSeason').textContent = '季節：' + S_NAME[SKY.season]; b('bFest').classList.toggle('on', SKY.festival);
+    const mu = mood.ui(); if (b('bMood')) { b('bMood').textContent = mu.mood; b('bMood').classList.toggle('on', mu.on); b('bMiniCam').classList.toggle('hide', !mu.mini); b('bMiniCam').textContent = mu.miniText; } }
 }
 const cyc = (a, v) => a[(a.indexOf(v) + 1) % a.length];
 // time flowing on its own: one hour of the day every 40 seconds; the sky, light and shop hours follow
@@ -521,6 +531,7 @@ function updateFlow(dt) {
 }
 for (const [id, fn] of [['bTime', () => { if (SKY.flow) { SKY.flow = false; SKY.time = 'morning'; } else if (SKY.time === 'night') { SKY.flow = true; SKY.hour = 7; SKY.time = timeOfHour(7); } else SKY.time = cyc(['morning', 'noon', 'dusk', 'night'], SKY.time); if (SKY.time !== 'night') SKY.festival = false; }], ['bWeather', () => { SKY.weather = cyc(['sun', 'rain', 'snow'], SKY.weather); }], ['bSeason', () => { SKY.season = cyc(['spring', 'summer', 'autumn', 'winter'], SKY.season); }], ['bFest', () => { SKY.festival = !SKY.festival; }]]) { const el = document.getElementById(id); if (el) el.onclick = () => { fn(); applyAll(); }; }
 if (Q.get('time')) SKY.time = Q.get('time'); if (Q.get('hour')) { SKY.flow = true; SKY.hour = +Q.get('hour'); SKY.time = timeOfHour(SKY.hour); } if (Q.get('weather')) SKY.weather = Q.get('weather'); if (Q.get('season')) SKY.season = Q.get('season'); if (Q.has('fest')) SKY.festival = true;
+if (Q.get('mood')) mood.set(Q.get('mood')); if (Q.has('minicam')) mood.setCam(+Q.get('minicam') || 0);
 function updateBell(dt) { // the log is pulled back, swings into the bell, the bell sways and hums
   if (BELL.t === undefined) return; BELL.t += dt; const t = BELL.t;
   const lg = BELL.log, b = BELL.bell; if (!lg || !b || !lg.parent) return;
@@ -623,6 +634,8 @@ function goSpot(s) { if (!!s.fly !== fly) toggleFly(); flyTo = { t: 0, p0: pos.c
 function toggleFly() { fly = !fly; $('bFly').textContent = fly ? '飛行' : '走路'; $('bFly').classList.toggle('on', fly); if (!fly) { if (!walkable(pos.x, pos.z)) pos.set(0, 1.6, 41); pos.y = H(pos.x, pos.z) + 1.6; } }
 $('bFly').onclick = toggleFly;
 if ($('bMore')) $('bMore').onclick = () => { const u = $('ui'); const open = u.classList.toggle('open'); $('bMore').textContent = open ? '收起' : '更多'; $('bMore').setAttribute('aria-expanded', open ? 'true' : 'false'); };
+if ($('bMood')) $('bMood').onclick = () => { mood.cycle(); applyAll(); newSeg('氛圍'); };
+if ($('bMiniCam')) $('bMiniCam').onclick = () => { mood.cycleCam(); const mu = mood.ui(); $('bMiniCam').textContent = mu.miniText; };
 
 // ---------- UI + stats ----------
 function resLabel() { $('bRes').textContent = '解析度 ' + resLevels[resIdx].toFixed(2) + 'x'; }
@@ -680,7 +693,7 @@ ${ilog.slice(-10).join('\n') || '（還沒有走近房子）'}
 UA：${navigator.userAgent}`;
 }
 $('bCopy').onclick = async () => { const txt = report(); try { await navigator.clipboard.writeText(txt); $('bCopy').textContent = '已複製'; } catch (e) { const p = $('panel'); p.innerHTML = '<b>長按選取複製</b><pre>' + txt + '</pre>'; p.style.display = 'block'; } setTimeout(() => $('bCopy').textContent = '複製報告', 1500); };
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); post.resize(); });
 
 // people on the streets: walkers going back and forth, people standing and talking, shoppers, park visitors
 let lifeP = null;
@@ -828,7 +841,7 @@ async function boot() {
   const fps = plots.filter(p => !p.f.west).map(plotFootprint);
   // background houses: only the ones that can be seen from somewhere you can walk (precomputed list)
   const visList = await visP; const keep = visList ? new Set(visList) : null;
-  const addTown = () => { const town = groundAndTown(fps, keep); townCount = keep ? keep.size : town.count; townAll = town.cands.length; scene.add(town.build()); if (!decals) { decals = makeDecals(chunks.filter(c => /maple/.test(c.id)).map(c => ({ x: c.center.x, z: c.center.z, r: c.radius }))); scene.add(decals); dress = makeStreetDress(plots); scene.add(dress); nightL = makeNightLights(plots, dress); scene.add(nightL); console.log('NIGHT ' + JSON.stringify(nightL.userData.count)); console.log('DRESS ' + JSON.stringify(dress.userData.counts) + ' decals ' + decals.userData.count); } const wg = westGround(plots.filter(p => p.f.west).map(plotFootprint)); scene.add(wg.build()); buildFreeGrid(town, keep, wg.masses); if (!Q.has('nobake')) { patchScene(scene); for (const m of Object.values(MAT)) patchBake(m); for (const t of Object.values(ITYPE)) patchBake(t.mat); loadInfo.bake = bake(renderer, scene); if (!sunL) { sunL = new THREE.DirectionalLight(0xfff0d8, 2.2); sunL.position.copy(SUN).multiplyScalar(100); scene.add(sunL); window.__sun = sunL; } applyAll(); } backdrop = makeBackdrop(FOG.getHex()); scene.add(backdrop); if (!festGroup) { festGroup = makeFestival(); scene.add(festGroup); } applyAll(); if (!tram) { tram = makeTram(); scene.add(tram); } return town; };
+  const addTown = () => { const town = groundAndTown(fps, keep); townCount = keep ? keep.size : town.count; townAll = town.cands.length; scene.add(town.build()); if (!decals) { decals = makeDecals(chunks.filter(c => /maple/.test(c.id)).map(c => ({ x: c.center.x, z: c.center.z, r: c.radius }))); scene.add(decals); dress = makeStreetDress(plots); scene.add(dress); nightL = makeNightLights(plots, dress); scene.add(nightL); console.log('NIGHT ' + JSON.stringify(nightL.userData.count)); console.log('DRESS ' + JSON.stringify(dress.userData.counts) + ' decals ' + decals.userData.count); } const wg = westGround(plots.filter(p => p.f.west).map(plotFootprint)); scene.add(wg.build()); buildFreeGrid(town, keep, wg.masses); if (!Q.has('nobake')) { patchScene(scene); for (const m of Object.values(MAT)) patchBake(m); for (const t of Object.values(ITYPE)) patchBake(t.mat); mood.prepare(); loadInfo.bake = bake(renderer, scene); if (!sunL) { sunL = new THREE.DirectionalLight(0xfff0d8, 2.2); sunL.position.copy(SUN).multiplyScalar(100); scene.add(sunL); window.__sun = sunL; } applyAll(); } backdrop = makeBackdrop(FOG.getHex()); scene.add(backdrop); if (!festGroup) { festGroup = makeFestival(); scene.add(festGroup); } applyAll(); if (!tram) { tram = makeTram(); scene.add(tram); } return town; };
   if (Q.has('bakevis')) { const town = addTown(); bakeVisibility(town.cands, fps); window.__shotsDone = true; return; }
   prog(0.5, '天空');
   const pm = new THREE.PMREMGenerator(renderer);
@@ -883,7 +896,7 @@ function loop(now) {
   }
   // walking: the head bobs a little with each step and settles when you stop
   { const sp = Math.hypot(pos.x - bob.x, pos.z - bob.z); bob.x = pos.x; bob.z = pos.z; const walking = !fly && !seat && sp > 0.002 && sp < 0.5; const ph0 = bob.ph; bob.ph += sp * 3.4; if (walking && Math.floor(bob.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) window.sfx('step'); bob.a += ((walking ? 1 : 0) - bob.a) * Math.min(1, dt * 6); }
-  camera.position.copy(pos); camera.position.y += Math.sin(bob.ph * 2) * 0.028 * bob.a; camera.rotation.set(pitch, yaw, Math.sin(bob.ph) * 0.006 * bob.a + (PHOTO.on ? PHOTO.roll : 0)); { const fv = PHOTO.on ? PHOTO.fov : 62; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * 0.25; camera.updateProjectionMatrix(); } }
+  camera.position.copy(pos); { const mc = mood.cam; camera.position.y += mc.dy + Math.sin(bob.ph * 2) * 0.028 * bob.a; camera.rotation.set(pitch + mc.pitch, yaw, Math.sin(bob.ph) * 0.006 * bob.a + (PHOTO.on ? PHOTO.roll : 0)); const fv = PHOTO.on ? PHOTO.fov : (mc.fov || 62); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * 0.25; camera.updateProjectionMatrix(); } }
   updateThird(dt);
   updateDoors(dt); updateActs(); updateSky(dt, camera.position, now / 1000); updateFlow(dt); updateMeal(dt); updateSwings(dt); updateRiverNight(dt, now); updateZukan(dt);
   if (now - (loop.amb || 0) > 500) { loop.amb = now; const day = SKY.time !== 'night', rain = SKY.weather === 'rain';
@@ -893,7 +906,7 @@ function loop(now) {
   if (!loadInfo.allFine && fineIdle && fineCount > 0) loadInfo.allFine = Math.round(performance.now() - T0);
   updatePeople(dt); updateBubble(dt); steamTime.value = now / 1000; updateLife(dt);
   fogForHeight();
-  if (!Q.has('timing') || now - (loop.lr || 0) > 600) { renderer.render(scene, camera); loop.lr = now; }
+  if (!Q.has('timing') || now - (loop.lr || 0) > 600) { draw(); loop.lr = now; }
   statT += dt;
   const pending = chunks.filter(c => c.level < 1 && (c.dist < FINE_NEAR || (c.vis && c.dist < FINE_VIEW))).length;
   $('stream').textContent = pending || texDone < texCount() ? `畫質提升中：附近還有 ${pending} 塊、2K 材質 ${texDone}/${texCount()}` : '';
@@ -1066,7 +1079,7 @@ async function video() {
       if (sg.ticket) _ov = i < N * 0.35 ? { btn: '買餐券' } : { ticket: '醤油らーめん ¥850' };
       camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld();
       for (let r = 0; r < (i === 0 ? 120 : 2); r++) { schedule(); if (i === 0 && fineIdle) break; }
-      updateDoors(dt); updatePeople(dt); updateSky(dt, camera.position, f * dt); updateAnimals(dt, camera.position); updateVehicles(dt, camera.position); steamTime.value = f * dt; renderer.render(scene, camera);
+      updateDoors(dt); updatePeople(dt); updateSky(dt, camera.position, f * dt); updateAnimals(dt, camera.position); updateVehicles(dt, camera.position); steamTime.value = f * dt; draw();
       if (sg.talk && i === Math.round(N * 0.25)) { let best = null, bd = 1e9; for (const P of persons) { if (!P.obj.visible) continue; const d = P.obj.position.distanceTo(camera.position); if (d < bd && d < 7) { bd = d; best = P; } } if (best) { best.talk = sg.t; best.faceTo(camera.position.x, camera.position.z); const L = LINES[best.role] || LINES.casual; const line = L[f % L.length]; talking = { P: best, t: sg.t, line }; } }
       if (talking) { talking.t -= dt; if (talking.t <= 0) talking = null; }
       if (window.__save) await window.__save(`f${String(f).padStart(4, '0')}.jpg`, frameWithBubble());
@@ -1080,7 +1093,7 @@ async function tourTest() { // offline check of the guided walk: step it with a 
   while (tour && n < 6000) { n++; tourStep(dt); updateDoors(dt); updatePeople(dt); updateSky(dt, camera.position, n * dt); updateAnimals(dt, camera.position); updateVehicles(dt, camera.position); updateMeal(dt); updateFlow(dt); updateSwings(dt); updateRiverNight(dt, n * 200);
     if (!tour) break;
     camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); updateThird(dt); camera.updateMatrixWorld(); for (let r = 0; r < 3; r++) schedule();
-    if (tour.phase === 'hold' && tour.i !== last && tour.hold < 0.5) { last = tour.i; for (let r = 0; r < 80; r++) { schedule(); if (fineIdle) break; } updatePeople(0.05); renderer.render(scene, camera); _cap = tour.st.cap; _ov = null; if (seat) _ov = { btn: '站起來' }; await window.__save(`t${String(tour.i).padStart(2, '0')}.jpg`, frameWithBubble()); console.log('tour stop', tour.i, pos.x.toFixed(1), pos.y.toFixed(1), pos.z.toFixed(1)); } }
+    if (tour.phase === 'hold' && tour.i !== last && tour.hold < 0.5) { last = tour.i; for (let r = 0; r < 80; r++) { schedule(); if (fineIdle) break; } updatePeople(0.05); draw(); _cap = tour.st.cap; _ov = null; if (seat) _ov = { btn: '站起來' }; await window.__save(`t${String(tour.i).padStart(2, '0')}.jpg`, frameWithBubble()); console.log('tour stop', tour.i, pos.x.toFixed(1), pos.y.toFixed(1), pos.z.toFixed(1)); } }
 }
 async function auditShots() { // walk every street, one picture every 25 m, alternating directions; log what is near each
   if (lifeP) await lifeP; const pts = [];
@@ -1092,7 +1105,7 @@ async function auditShots() { // walk every street, one picture every 25 m, alte
   }
   const from = +(Q.get('from') || 0), to = +(Q.get('to') || pts.length);
   for (let i = from; i < Math.min(to, pts.length); i++) { const [x, z, yw, nm] = pts[i]; pos.set(x, H(x, z) + 1.6, z); yaw = yw; pitch = 0.0; camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld();
-    for (let r = 0; r < 150; r++) { schedule(); if (fineIdle) break; } updatePeople(0.1); updateAnimals(0.1, camera.position); renderer.render(scene, camera); _cap = i + ' ' + nm + ' (' + x.toFixed(0) + ',' + z.toFixed(0) + ')'; _ov = null; talking = null;
+    for (let r = 0; r < 150; r++) { schedule(); if (fineIdle) break; } updatePeople(0.1); updateAnimals(0.1, camera.position); draw(); _cap = i + ' ' + nm + ' (' + x.toFixed(0) + ',' + z.toFixed(0) + ')'; _ov = null; talking = null;
     await window.__save(`a${String(i).padStart(3, '0')}.jpg`, frameWithBubble()); }
   console.log('audit points ' + pts.length);
 }
@@ -1129,12 +1142,12 @@ async function shots() {
   for (const s of todo) {
     noInterior = !!s.fake; if (s.fake && s.fake.level === 2) setLevel(s.fake, 1);
     fly = !!s.fly; pos.copy(s.n === 'cam' ? new THREE.Vector3(...s.p) : spotPos(s)); yaw = s.yaw; pitch = s.pitch;
-    if (s.fov) { camera.fov = s.fov; } camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    { if (s.fov) camera.fov = s.fov; const mc = mood.cam; camera.position.copy(pos); camera.position.y += mc.dy; camera.rotation.set(pitch + mc.pitch, yaw, 0); if (!s.fov && mc.fov) camera.fov = mc.fov; } camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     for (let it = 0; it < 400; it++) { schedule(); if (fineIdle) break; }
     for (let it = 0; it < 10; it++) schedule();
     if (Q.has('ppltest') && !window.__pt) { window.__pt = 1; const clipsT = ['Idle_Loop', 'Walk_Loop', 'Sitting_Idle_Loop', 'GroundSit_Idle_Loop', 'Counter_Idle_Loop', 'Consume', 'Bandage_Loop']; clipsT.forEach((cl, k) => { const P = makePerson({ seed: k + 1, clip: cl, outfit: ['casual', 'cook', 'kimono', 'shop'][k % 4], pos: new THREE.Vector3(-1.5 + k * 0.5, H(0, 37), 37 - (k % 2) * 0.6), yaw: 0 }); if (P) { scene.add(P.obj); persons.add(P); } }); }
     updatePeople(0.4); updateRiverNight(0.4, 12345);
-    fogForHeight(); renderer.render(scene, camera); await new Promise(r => setTimeout(r, 300)); renderer.render(scene, camera);
+    fogForHeight(); draw(); await new Promise(r => setTimeout(r, 300)); draw();
     const i = renderer.info;
     if (Q.has('callbd')) { const bd = {}; scene.traverseVisible(o => { if (!o.isMesh && !o.isBatchedMesh) return; if (o.frustumCulled && o.geometry && o.geometry.boundingSphere) { sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (!frustum.intersectsSphere(sph)) return; } const t = (o.isBatchedMesh ? 'B' : o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'P' : 'M') + ':' + (o.userData.key || o.material.name || o.material.type); bd[t] = (bd[t] || 0) + 1; }); { const inSet = new Set([...persons].map(P => P.obj)); let orphan = 0, vis = 0, parts = 0; scene.traverse(o => { if (o.isSkinnedMesh) { parts++; let r = o; while (r.parent && r.parent !== scene) r = r.parent; if (!inSet.has(r)) orphan++; } }); console.log('PPL persons ' + persons.size + ' skinned ' + parts + ' orphan ' + orphan); }
       { const own = {}; scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh) return; let r = o, tag = ''; while (r.parent && r.parent !== scene) { if (Object.keys(r.userData).length) tag = Object.keys(r.userData).join('+'); r = r.parent; } if (!tag) tag = Object.keys(r.userData).join('+') || ('top:' + (r.type) + ':' + r.children.length); own[tag] = (own[tag] || 0) + 1; }); console.log('OWN ' + JSON.stringify(own)); const own2 = {}; scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh) return; if (o.frustumCulled && o.geometry && o.geometry.boundingSphere) { sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (!frustum.intersectsSphere(sph)) return; } const k = (o.name || '') + '|' + (o.material.name || '') + '|' + (o.material.map ? 'map' : '') + '|' + (o.material.emissive && o.material.emissive.getHex() ? 'em' : '') + '|' + o.geometry.attributes.position.count; own2[k] = (own2[k] || 0) + 1; }); console.log('OWN2 ' + JSON.stringify(Object.entries(own2).sort((a, b) => b[1] - a[1]).slice(0, 40))); }
@@ -1144,7 +1157,7 @@ async function shots() {
     if (pools.shade) { const bm = pools.shade.bm; console.log('shade', bm._multiDrawCount, bm.material.type, bm.material.transparent, bm.visible, bm.parent === scene, JSON.stringify(bm.getBoundingSphereAt(0, new THREE.Sphere()))); }
     console.log('pools', Object.entries(pools).map(([k, P]) => k + ':' + P.used + '/' + P.bm._nextVertexStart).join(' ')); }
     if (s.hc && s.hc.level !== 2) setLevel(s.hc, 2);
-    if (s.hc) { updatePeople(0.4); renderer.render(scene, camera); }
+    if (s.hc) { updatePeople(0.4); draw(); }
     const name = s.hc || s.fake ? s.n + '.jpg' : (s.n === 'cam' ? 'cam' : String(spots.indexOf(s)).padStart(2, '0') + '_' + s.n) + '.jpg';
     if (window.__save) await window.__save(name, renderer.domElement.toDataURL('image/jpeg', 0.9));
     k++;

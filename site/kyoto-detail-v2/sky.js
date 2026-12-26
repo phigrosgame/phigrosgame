@@ -47,6 +47,8 @@ export function setBaseBg(t) { base.bg = t; }
 // glowing materials: lanterns, paper windows, neon tubes, light boxes (anything with an emissive colour)
 let glowMats = null;
 export function addGlow(m) { const L = glowList(); if (!L.some(e => e[0] === m)) L.push([m, m.emissiveIntensity]); }
+// scale every glowing material from its own base brightness (the mood system sets its own factor)
+export function setGlowScale(k) { for (const [m, i] of glowList()) m.emissiveIntensity = i * k; }
 function glowList() { if (glowMats) return glowMats; glowMats = []; for (const m of Object.values(MAT)) if (m && m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05) glowMats.push([m, m.emissiveIntensity]); return glowMats; }
 
 export function applySky(backdrop) {
@@ -63,7 +65,7 @@ export function applySky(backdrop) {
   if (wet) fog.lerp(new THREE.Color(T === 'night' ? 0x101418 : 0xa6adb3), 0.7); if (SKY.weather === 'snow') fog.lerp(new THREE.Color(T === 'night' ? 0x1a2230 : 0xdfe4e8), 0.7);
   scene.fog.color.copy(fog); scene.fog.near = wet || SKY.weather === 'snow' ? 40 : base.near; scene.fog.far = wet || SKY.weather === 'snow' ? 230 : base.far;
   R.toneMappingExposure = { noon: 1.08, morning: 1.05, dusk: 1.08, night: 1.15 }[T];
-  const gk = { noon: 1, morning: 1, dusk: 1.8, night: 2.4 }[T]; for (const [m, i] of glowList()) m.emissiveIntensity = i * gk;
+  const gk = { noon: 1, morning: 1, dusk: 1.8, night: 2.4 }[T]; setGlowScale(gk);
   // wet streets are darker, snow whitens roofs and the ground, seasons tint the leaves
   const tint = (k, c) => { if (MAT[k] && base.cols[k]) MAT[k].color.copy(base.cols[k]).multiply(c); };
   const one = new THREE.Color(1, 1, 1), wetC = new THREE.Color(0.62, 0.64, 0.68), snowC = new THREE.Color(2.4, 2.45, 2.6);

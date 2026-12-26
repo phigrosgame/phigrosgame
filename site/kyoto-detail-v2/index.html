@@ -17,6 +17,7 @@ canvas{display:block;touch-action:none}
 #ui{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;z-index:5;justify-content:flex-end}
 #ui button,#spots button,.arr{border:0;border-radius:16px;padding:7px 11px;font-size:13px;background:#fffd;color:#222;box-shadow:0 1px 4px #0003}
 #ui button.on{background:#2f2a3a;color:#fff}
+#ui button.hide{display:none!important}
 #bMore{display:none}
 #spotWrap{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:4px;align-items:center;z-index:5}
 #spots{flex:1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;padding:2px 0}
@@ -51,7 +52,7 @@ body.photo #ui,body.photo #spotWrap,body.photo #stats,body.photo #joy,body.photo
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<link rel="modulepreload" href="./core.js"><link rel="modulepreload" href="./plan.js"><link rel="modulepreload" href="./world.js"><link rel="modulepreload" href="./house.js"><link rel="modulepreload" href="./clutter.js"><link rel="modulepreload" href="./wear.js"><link rel="modulepreload" href="./plants.js"><link rel="modulepreload" href="./rooms.js"><link rel="modulepreload" href="./interiors.js"><link rel="modulepreload" href="./people.js"><link rel="modulepreload" href="./signs.js"><link rel="modulepreload" href="./main.js"><link rel="preload" href="./env/sky_env_256.json" as="fetch" crossorigin><link rel="preload" href="./town_vis.json" as="fetch" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="./core.js"><link rel="modulepreload" href="./post.js"><link rel="modulepreload" href="./mood.js"><link rel="modulepreload" href="./plan.js"><link rel="modulepreload" href="./world.js"><link rel="modulepreload" href="./house.js"><link rel="modulepreload" href="./clutter.js"><link rel="modulepreload" href="./wear.js"><link rel="modulepreload" href="./plants.js"><link rel="modulepreload" href="./rooms.js"><link rel="modulepreload" href="./interiors.js"><link rel="modulepreload" href="./people.js"><link rel="modulepreload" href="./signs.js"><link rel="modulepreload" href="./main.js"><link rel="preload" href="./env/sky_env_256.json" as="fetch" crossorigin><link rel="preload" href="./town_vis.json" as="fetch" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
 </head>
 <body>
 <div id="load"><h1>京都細節版街區</h1><div id="bar"><i></i></div><div id="lt">載入中…</div></div>
@@ -71,6 +72,8 @@ body.photo #ui,body.photo #spotWrap,body.photo #stats,body.photo #joy,body.photo
 <button id="bWeather" class="more">晴天</button>
 <button id="bSeason" class="more">季節：秋</button>
 <button id="bFest" class="more">祭典</button>
+<button id="bMood" class="more">氛圍：原樣</button>
+<button id="bMiniCam" class="more hide">微縮視角：標準</button>
 <button id="bTour">自動導覽</button>
 <button id="bSpeed" class="more">速度 1x</button>
 <button id="bPhoto">拍照</button>

@@ -9,6 +9,7 @@ import { H } from './plan.js';
 import { patchBake } from './bake.js';
 import { addGlow, SKY } from './sky.js';
 import { MAT } from './core.js';
+import { registerMats } from './mood.js';
 
 const Q = new URLSearchParams(location.search);
 const ONLY = Q.get('glbonly') ? new Set(Q.get('glbonly').split(',')) : null;
@@ -244,6 +245,7 @@ export async function loadExtras(scene) {
     G.add(mesh); meshes++; tris += (mg.index ? mg.index.count : mg.attributes.position.count) / 3;
   }
   scene.add(G);
+  registerMats([...bank.values()]); // let the mood system keep its own snapshot of the kit's materials
   // the mikoshi palanquin rests on a low wooden stand
   if (geos.mikoshi) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.66, 1.0), MAT.dark); st.position.set(20.0, H(20.0, 63.4) + 0.33, 63.4); G.add(st); }
   window.__glbStats = { counts, spots, misses, tris: Math.round(tris), meshes, mats: [...bank.keys()], ms: Math.round(performance.now() - t0) };

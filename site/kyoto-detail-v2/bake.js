@@ -60,14 +60,17 @@ export function patchBake(m) {
 }
 export function patchScene(scene) { scene.traverse(o => { if (!o.isMesh && !o.isBatchedMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) patchBake(m); }); }
 
-export function bake(renderer, scene) {
+// res: bake map resolution (default 2048; phones rebake at 1024 when a mood moves the sun)
+export function bake(renderer, scene, res = BK.W) {
   const t0 = performance.now();
+  if (U._rts) { for (const rt of U._rts) rt.dispose(); U._rts = []; } // free the previous bake before making a new one
   const cx = (BK.x0 + BK.x1) / 2, cz = (BK.z0 + BK.z1) / 2, hx = (BK.x1 - BK.x0) / 2, hz = (BK.z1 - BK.z0) / 2;
   const cam = new THREE.OrthographicCamera(-hx, hx, hz, -hz, 0, 300);
   cam.position.set(cx, 250, cz); cam.up.set(0, 0, -1); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-  const hm = new THREE.WebGLRenderTarget(BK.W, BK.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const hm = new THREE.WebGLRenderTarget(res, res, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const bg = scene.background, fog = scene.fog, hidden = [];
-  scene.traverse(o => { if (o.userData.isBackdrop || o.isPoints || o.isLineSegments || o.isSkinnedMesh) { if (o.visible) { hidden.push(o); o.visible = false; } } });
+  // the GLB extras are not part of the baked light map (they sit on the ground and use their own baked lighting)
+  scene.traverse(o => { if (o.userData.isBackdrop || o.isPoints || o.isLineSegments || o.isSkinnedMesh || o.name === 'extras') { if (o.visible) { hidden.push(o); o.visible = false; } } });
   scene.background = null; scene.fog = null;
   // swap every material for a depth material (scene.overrideMaterial skips the town's BatchedMeshes)
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), swapped = [];
@@ -101,7 +104,7 @@ void main() { gl_FragColor = mode == 0 ? vec4(ao(Y.x), ao(Y.y), ao(Y.z), ao(Y.w)
   const qs = new THREE.Scene(); qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
   const out = [];
   for (const mode of [0, 1]) for (let g = 0; g < 3; g++) {
-    const rt = new THREE.WebGLRenderTarget(BK.W, BK.H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const rt = new THREE.WebGLRenderTarget(res, res, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     mat.uniforms.mode.value = mode; mat.uniforms.Y.value.set(...LV.slice(g * 4, g * 4 + 4));
     renderer.setRenderTarget(rt); renderer.render(qs, quadCam); out.push(rt.texture); (U._rts || (U._rts = [])).push(rt);
   }

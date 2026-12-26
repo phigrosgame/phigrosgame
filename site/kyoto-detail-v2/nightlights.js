@@ -30,6 +30,18 @@ export function makeNightLights(plots, dress) {
   }
   // lantern strings: one pool under the middle of each, a halo on each lantern
   const lim = dress && dress.userData.lanterns; if (lim) { const m = new THREE.Matrix4(), v = new THREE.Vector3(); for (let i = 0; i < lim.count; i++) { lim.getMatrixAt(i, m); v.setFromMatrixPosition(m); const red = lim.userData.lanterns[i] === 'R'; halos.push([v.clone(), 2.2, red ? 0xff8a5a : 0xffe0b0]); if (i % 4 === 0) addPool(v.x, v.z, 2.2, red ? 0xff9a6a : 0xffd8a0); } }
+  // places the street lamps and shop doors don't reach: the shrine hall and its approach, the temple precinct and
+  // its gate, the pagoda's top plaza, the teahouse frontage, the market and the neon alley. [x, z, radius, colour]
+  const extra = [
+    [-42.6, -5.0, 4.2, 0xffc384], [-40.4, -5.0, 2.6, 0xffd29a], [-38.6, -5.0, 2.2, 0xffb878], [-37.5, -1.8, 1.7, 0xffd29a], [-37.5, -8.2, 1.7, 0xffd29a], [-41.9, -9.55, 1.6, 0xffc890], [-3.7, -5.0, 1.8, 0xffb878],
+    [-205.5, -76.0, 6.0, 0xffc384], [-200.0, -76.0, 4.2, 0xffc890], [-196.0, -76.0, 3.0, 0xffd29a], [-192.8, -76.0, 2.6, 0xffd29a],
+    [-192.4, -73.6, 2.0, 0xffd29a], [-192.4, -78.4, 2.0, 0xffd29a], [-195.0, -73.4, 1.6, 0xffd29a], [-195.0, -78.6, 1.6, 0xffd29a], [-204.0, -70.0, 1.6, 0xffd29a], [-204.0, -82.0, 1.6, 0xffd29a], [-216.0, -72.0, 1.6, 0xffd29a], [-216.0, -80.0, 1.6, 0xffd29a],
+    [48.0, -129.0, 3.2, 0xffc384], [48.0, -132.5, 4.0, 0xffc890], [44.2, -136.5, 1.6, 0xffd29a], [51.8, -136.5, 1.6, 0xffd29a],
+    [18.7, 30.4, 2.8, 0xffd29a], [18.7, 27.0, 1.6, 0xffd29a], [18.7, 32.6, 1.6, 0xffd29a],
+    [16.5, 56.0, 3.6, 0xffd29a], [11.3, 64.3, 1.8, 0xffd29a], [21.8, 64.3, 1.8, 0xffd29a], [16.5, 65.8, 1.8, 0xffd29a],
+    [66.0, -75.2, 3.2, 0xd8708c], [62.0, -75.6, 1.6, 0xffc890], [70.0, -74.4, 1.6, 0xffc890],
+  ];
+  for (const [x, z, r, col] of extra) { addPool(x, z, r, col); halos.push([new THREE.Vector3(x, H(x, z, true) + 2.2 + r * 0.18, z), r * 0.5, col]); }
   G = new THREE.Group(); G.name = 'nightlights'; G.visible = false;
   const geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
   const pm = new THREE.MeshBasicMaterial({ map: radial(false), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, fog: true, toneMapped: false });

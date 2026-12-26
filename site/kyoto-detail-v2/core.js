@@ -102,6 +102,7 @@ function scaled(tx, e) {
   const t = tx.clone(); t.repeat.set(1 / e.scale, 1 / e.scale); t.needsUpdate = true; return t;
 }
 // stream full-res textures; priority list first
+export const matHooks = []; // called with a material right after full-res maps replaced its textures (moods re-apply normalScale there)
 export async function streamHiTextures(onEach, priority = []) {
   const names = Object.keys(TEX).sort((a, b) => (priority.indexOf(a) + 1 || 99) - (priority.indexOf(b) + 1 || 99));
   let n = 0, next = 0;
@@ -113,6 +114,7 @@ export async function streamHiTextures(onEach, priority = []) {
       if (nm) { e.m.normalMap = scaled(nm, e); e.m.normalScale = new THREE.Vector2(1, 1); }
       if (ro && !e.noMap) e.m.roughnessMap = scaled(ro, e);
       e.m.needsUpdate = true;
+      for (const h of matHooks) h(e.m);
     }
     onEach && onEach(++n, names.length, name);
   };
