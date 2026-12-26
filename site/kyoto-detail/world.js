@@ -4,14 +4,24 @@ import { STREETS, H as H0, CANAL, TOP, H3b, inRect } from './plan.js';
 const H = (x, z) => H0(x, z, true);
 import { raisedLetters, carvedBoard } from './signs.js';
 import { POLES, buildPole, vending, manhole, postBox } from './clutter.js';
+import { lanternFine } from './detail.js';
 import { decal, groundDecal, T as WT } from './wear.js';
 import { grassTuft, ivyPatch, PLANT_RESERVED } from './plants.js';
 
 export function initWorldParts() {
-  const g = new Geo(); g.cbox(new THREE.Matrix4(), 1, 1, 1, 0.07); regInst('paver', g.geometry(), MAT.slab);
+  regInst('paver', wornPaver(), MAT.slab);
   const g2 = new Geo(); g2.cbox(new THREE.Matrix4(), 1, 1, 1, 0.1); regInst('block', g2.geometry(), MAT.stone);
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function wornPaver() { // 石畳: rounded, worn-down edges and a slightly dished top (shared by every paver; each is scaled and turned differently)
+  const g = new THREE.BoxGeometry(1, 1, 1, 10, 1, 10); const pa = g.attributes.position;
+  const hash = (x, z) => { const s2 = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s2 - Math.floor(s2); };
+  for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); if (y < 0) continue;
+    const d = Math.min(0.5 - Math.abs(x), 0.5 - Math.abs(z)), e = Math.max(0, 1 - d / 0.16);
+    const drop = 0.09 * e * e + (d > 0.02 ? hash(x, z) * 0.012 : 0) + 0.01 * (1 - Math.min(1, (x * x + z * z) * 4)); // edge wear + chips + dished middle
+    pa.setY(i, 0.5 - drop); const pull = 1 - 0.05 * e * e; pa.setX(i, x * pull); pa.setZ(i, z * pull); }
+  g.computeVertexNormals(); return g;
+}
 function slopeAt(x, z, ax) { const e = 0.25; return ax === 'z' ? Math.atan2(H(x, z - e) - H(x, z + e), 2 * e) : Math.atan2(H(x + e, z) - H(x - e, z), 2 * e); }
 
 // ---------- paving chunks ----------
@@ -187,14 +197,42 @@ function stall(S, M, lv) {
   for (let k = 0; k < 8; k++) S.g(k % 2 ? c : c2).box(at(M, -1.4 + (k + 0.5) * 2.8 / 8, 2.32, 0, -0.18, 0, 0), 2.8 / 8, 0.02, 2.2);
   for (let k = 0; k < 14; k++) S.g(c).cyl(at(M, -1.3 + k * 0.2, 2.06, 1.1, Math.PI / 2, 0, 0), 0.1, 0.1, 0.02, 10); // scalloped valance
   S.g(c).box(at(M, 0, 2.14, 1.1), 2.8, 0.1, 0.02);
-  // crates of produce
-  for (let k = 0; k < 4; k++) {
-    const x = -0.9 + k * 0.6; S.g('cedarNew').cbox(at(M, x, 0.9, 0.45), 0.5, 0.14, 0.38, 0.01);
-    const col = pick(['redP', 'yellowP', 'greenP', 'terracotta', 'leaf2', 'white']);
-    for (let j = 0; j < 9; j++) { const sp = new THREE.SphereGeometry(rr(0.045, 0.07), 8, 6); S.g(col).add(at(M, x + rr(-0.18, 0.18), 1.0, 0.45 + rr(-0.13, 0.13)), sp); sp.dispose(); }
+  // goods: each stall sells one kind of thing, piled on tilted bamboo baskets (ざる), with the board saying what
+  const kind = pick(['veg', 'veg', 'fruit', 'pickle', 'tofu', 'flower', 'dry']);
+  const ell = (key, x, y, z, rx, ry, rz, r, sy = 1, sx = 1, sz = 1, seg = 9) => { const g2 = new THREE.SphereGeometry(r, seg, Math.max(5, seg - 3)); g2.scale(sx, sy, sz); S.g(key).add(at(M, x, y, z, rx, ry, rz), g2); g2.dispose(); };
+  const cyl = (key, x, y, z, rx, ry, rz, r0, r1, h, seg = 8) => { const g2 = new THREE.CylinderGeometry(r0, r1, h, seg); S.g(key).add(at(M, x, y, z, rx, ry, rz), g2); g2.dispose(); };
+  const basket = (x, z, r = 0.24, tilt = 0.25) => { const pr = [[0.001, 0], [r * 0.75, 0.01], [r, 0.06], [r * 1.04, 0.07]].map(([a, b]) => new THREE.Vector2(a, b)); const g2 = new THREE.LatheGeometry(pr, 18); S.g('basket').add(at(M, x, 0.84, z, tilt, 0, 0), g2); g2.dispose(); const rim = new THREE.TorusGeometry(r * 1.03, 0.008, 4, 18); rim.rotateX(Math.PI / 2); S.g('basketD').add(at(M, x, 0.84 + 0.07 * Math.cos(tilt), z + 0.07 * Math.sin(tilt), tilt, 0, 0), rim); rim.dispose(); };
+  const onB = (x, z, tilt, f) => { for (let k = 0; k < 14; k++) { const a = rnd() * 6.28, d = Math.sqrt(rnd()) * 0.17; const lx = x + Math.cos(a) * d, lz0 = Math.sin(a) * d; f(lx, 0.88 + lz0 * -Math.sin(tilt) * 0.0 + 0.02 + Math.max(0, 0.06 - d * 0.25), z + lz0 * Math.cos(tilt), k); } };
+  const tag = (x, z, red) => { S.g('white').box(at(M, x, 1.06, z + 0.2, -0.3, 0, 0), 0.12, 0.08, 0.006); S.g(red ? 'redP' : 'cloth4').box(at(M, x - 0.03, 1.065, z + 0.205, -0.3, 0, 0), 0.03, 0.05, 0.002); };
+  if (kind === 'veg' || kind === 'fruit') {
+    const items = kind === 'veg' ? ['tomato', 'eggplant', 'cucumber', 'cabbage', 'daikon'] : ['persimmon', 'apple', 'orange', 'persimmon'];
+    for (let k = 0; k < 4; k++) {
+      const x = -0.9 + k * 0.6, z = 0.42, it = items[(k + Math.floor(rnd() * 5)) % items.length], tilt = 0.28;
+      S.g('cedarNew').cbox(at(M, x, 0.86, 0.45), 0.52, 0.1, 0.42, 0.01);
+      if (it === 'daikon') { for (let j = 0; j < 5; j++) { const zz = z - 0.12 + j * 0.06; cyl('daikon', x, 0.98 + (j % 2) * 0.05, zz, 0, 0, Math.PI / 2 + rr(-0.05, 0.05), 0.035, 0.022, 0.42, 9); for (let q = 0; q < 4; q++) cyl('leaf2', x - 0.26 - q * 0.03, 0.99 + (j % 2) * 0.05 + rr(-0.03, 0.03), zz + rr(-0.03, 0.03), 0, 0, Math.PI / 2 + rr(-0.4, 0.4), 0.008, 0.02, 0.22, 4); } tag(x, z, true); continue; }
+      if (it === 'cabbage') { for (const [dx, dz] of [[-0.12, -0.05], [0.12, -0.05], [0, 0.1], [0, -0.14]]) { ell('cabbage', x + dx, 1.0, z + dz, 0, rnd() * 6, 0, 0.1, 0.85, 1, 1, 10); for (let q = 0; q < 3; q++) ell('leaf2', x + dx, 0.99, z + dz, rr(-0.5, 0.5), rnd() * 6, rr(-0.5, 0.5), 0.11, 0.35, 1.08, 0.7, 8); } tag(x, z, false); continue; }
+      basket(x, z, 0.24, tilt);
+      onB(x, z, tilt, (lx, ly, lz) => {
+        if (it === 'tomato') { ell('tomato', lx, ly, lz, 0, rnd() * 6, 0, 0.04, 0.8); cyl('leaf', lx, ly + 0.032, lz, 0, rnd() * 6, 0, 0.012, 0.004, 0.01, 5); }
+        else if (it === 'eggplant') { ell('eggplant', lx, ly, lz, rr(-0.2, 0.2), rnd() * 6, Math.PI / 2, 0.032, 2.2, 1, 1); cyl('cucumber', lx, ly, lz, 0, 0, 0, 0.01, 0.01, 0.01, 5); }
+        else if (it === 'cucumber') { ell('cucumber', lx, ly, lz, 0, rnd() * 6, Math.PI / 2, 0.016, 5.5, 1, 1, 7); }
+        else if (it === 'persimmon') { ell('persimmon', lx, ly, lz, 0, rnd() * 6, 0, 0.042, 0.72); ell('leafD', lx, ly + 0.03, lz, 0, rnd() * 6, 0, 0.022, 0.25, 1.4, 1, 6); }
+        else { ell(it, lx, ly, lz, 0, rnd() * 6, 0, it === 'apple' ? 0.042 : 0.038, 0.92); cyl('stem', lx, ly + 0.04, lz, rr(-0.3, 0.3), 0, 0, 0.003, 0.003, 0.02, 3); }
+      });
+      tag(x, z, k % 2 === 0);
+    }
+  } else if (kind === 'pickle') { // 漬物: little wooden barrels with yellow takuan, purple shibazuke, greens
+    for (let k = 0; k < 4; k++) { const x = -0.9 + k * 0.6, z = 0.42; cyl('wood2', x, 0.95, z, 0, 0, 0, 0.2, 0.18, 0.2, 14); cyl('blackMetal', x, 1.0, z, 0, 0, 0, 0.205, 0.205, 0.02, 14); cyl('blackMetal', x, 0.9, z, 0, 0, 0, 0.19, 0.19, 0.02, 14); const c = ['takuan', 'shiba', 'leaf2', 'takuan'][k]; for (let j = 0; j < 10; j++) ell(c, x + rr(-0.12, 0.12), 1.05, z + rr(-0.12, 0.12), rnd(), rnd() * 6, rnd(), 0.045, 0.45, c === 'takuan' ? 1.6 : 1, 1, 7); tag(x, z, true); }
+  } else if (kind === 'tofu') { // 豆腐: steel trays of water with white blocks, a ladle
+    for (let k = 0; k < 2; k++) { const x = -0.6 + k * 1.2, z = 0.42; S.g('steel').box(at(M, x, 0.9, z), 0.9, 0.08, 0.5); S.g('water').box(at(M, x, 0.935, z), 0.86, 0.01, 0.46); for (let j = 0; j < 6; j++) S.g('tofu').cbox(at(M, x - 0.3 + (j % 3) * 0.3, 0.945, z - 0.1 + Math.floor(j / 3) * 0.2, 0, rr(-0.1, 0.1), 0), 0.18, 0.06, 0.12, 0.006); }
+    cyl('wood2', 0.95, 1.0, 0.5, 0.6, 0, 0, 0.008, 0.008, 0.4, 5);
+  } else if (kind === 'flower') { // 花: buckets of cut flowers on stepped stands
+    for (let k = 0; k < 5; k++) { const x = -1.0 + k * 0.5, z = 0.42, y0 = 0.82; cyl('steel', x, y0 + 0.13, z, 0, 0, 0, 0.11, 0.09, 0.26, 12); const c = ['pinkF', 'yellowP', 'purpleF', 'redP', 'white'][k]; for (let j = 0; j < 12; j++) { const a = rnd() * 6.28, d = rnd() * 0.08, h = rr(0.35, 0.55); cyl('leaf2', x + Math.cos(a) * d * 0.5, y0 + 0.26 + h / 2, z + Math.sin(a) * d * 0.5, Math.sin(a) * 0.15, 0, Math.cos(a) * 0.15, 0.004, 0.004, h, 3); ell(c, x + Math.cos(a) * d * 1.6, y0 + 0.26 + h, z + Math.sin(a) * d * 1.6, 0, 0, 0, 0.035, 0.7, 1, 1, 7); } }
+  } else { // 乾物: kraft bags rolled open, small boxes, tea tins
+    for (let k = 0; k < 4; k++) { const x = -0.9 + k * 0.6, z = 0.42; S.g('kraft').cbox(at(M, x, 1.0, z), 0.3, 0.26, 0.26, 0.03); S.g(k % 2 ? 'greenTea' : 'takuan').box(at(M, x, 1.132, z), 0.26, 0.01, 0.22); S.g('kraft').cbox(at(M, x, 1.13, z), 0.33, 0.04, 0.29, 0.015); for (let j = 0; j < 3; j++) cyl(['ceramicG', 'redLacquer', 'blackLacquer'][j], x - 0.2 + j * 0.2, 0.9, z + 0.25, 0, 0, 0, 0.04, 0.04, 0.1, 10); tag(x, z, false); }
   }
   for (let k = 0; k < 3; k++) S.g('cedarNew').cbox(at(M, rr(-1, 1), 0.15, -0.5 + rr(-0.2, 0.2), 0, rr(-0.3, 0.3), 0), 0.45, 0.3, 0.35, 0.01);
-  carvedBoard(S, at(M, 0, 2.1, 1.12), pick(['八百屋', '漬物', '豆腐', '果物', '乾物', '花']), { size: 0.14, wood: 'hinoki', ink: 'dark' });
+  carvedBoard(S, at(M, 0, 2.1, 1.12), { veg: '八百屋', fruit: '果物', pickle: '漬物', tofu: '豆腐', flower: '花', dry: '乾物' }[kind], { size: 0.14, wood: 'hinoki', ink: 'dark' });
 }
 function market(lv) {
   const S = new Sink(); setSeed(72500);
@@ -256,16 +294,7 @@ export function bench(S, M) {
   for (const sx of [-0.7, 0.7]) { S.g('stone').cbox(at(M, sx, 0.2, 0), 0.12, 0.4, 0.42, 0.02); }
   for (let k = -2; k <= 2; k++) S.g('cedar').cbox(at(M, 0, 0.43, k * 0.085), 1.7, 0.04, 0.075, 0.008);
 }
-export function stoneLantern(S, M) { // 石灯籠: base, pillar, fire box, umbrella roof, jewel
-  S.g('stone').cbox(at(M, 0, 0.1, 0), 0.6, 0.2, 0.6, 0.04);
-  S.g('stone').cyl(at(M, 0, 0.75, 0), 0.12, 0.12, 1.1, 10);
-  S.g('stone').cbox(at(M, 0, 1.38, 0), 0.5, 0.16, 0.5, 0.03);
-  S.g('stone').cbox(at(M, 0, 1.62, 0), 0.38, 0.32, 0.38, 0.02);
-  S.g('paperGlow').box(at(M, 0, 1.62, 0.2), 0.16, 0.18, 0.005); S.g('paperGlow').box(at(M, 0, 1.62, -0.2), 0.16, 0.18, 0.005);
-  S.g('stone').cyl(at(M, 0, 1.92, 0), 0.08, 0.46, 0.28, 6);
-  S.g('stone').cyl(at(M, 0, 2.1, 0), 0.06, 0.08, 0.1, 8);
-  const sp = new THREE.SphereGeometry(0.09, 10, 8); S.g('stone').add(at(M, 0, 2.22, 0), sp); sp.dispose();
-}
+export function stoneLantern(S, M) { lanternFine(S, M); } // 石灯籠 (carved version in detail.js)
 function shrine(lv) {
   const S = new Sink(); setSeed(73000);
   const r = STREETS.find(s => s.id === 'SH'); const y0 = r.h(); const ya = STREETS.find(s => s.id === 'A1').h(-36.9, -5);
@@ -308,7 +337,19 @@ function shrine(lv) {
   S.g('cedar').cbox(at(Hm, 0, 0.9, 2.6), 1.0, 0.6, 0.55, 0.02); // saisen box
   for (let k = 0; k < 6; k++) S.g('dark').box(at(Hm, 0, 1.2, 2.38 + k * 0.09), 0.96, 0.02, 0.03);
   const br = []; for (let k = 0; k <= 6; k++) br.push(new THREE.Vector3(Math.sin(k) * 0.03, 3.1 - k * 0.4, 2.45).applyMatrix4(Hm)); S.g('redLacquer').tube(br, 0.035, 6, false, 20);
-  S.g('brass').add(at(Hm, 0, 3.15, 2.45), new THREE.SphereGeometry(0.16, 16, 12));
+  // bell and rope as their own object so they can swing when you pray
+  { const B = new Sink(); const br2 = []; for (let k = 0; k <= 6; k++) br2.push(new THREE.Vector3(Math.sin(k) * 0.03, -k * 0.4, 0)); B.g('redLacquer').tube(br2, 0.035, 6, false, 20); B.g('brass').add(at(new THREE.Matrix4(), 0, 0.05, 0), new THREE.SphereGeometry(0.16, 16, 12)); B.g('blackMetal').box(at(new THREE.Matrix4(), 0, 0.0, 0.16), 0.2, 0.02, 0.02);
+    const g = B.build(); g.position.copy(new THREE.Vector3(0, 3.1, 2.45).applyMatrix4(Hm)); g.userData.swing = { a: 0, v: 0, axis: 'z' }; S.obj(g); }
+  (S.acts || (S.acts = [])).push({ kind: 'saisen', mode: 'shrine', pos: new THREE.Vector3(-41.9, y0, -5), yaw: Math.PI / 2, r: 1.8 });
+  // おみくじ: hexagonal box on a stand, and the rack where people tie their fortunes
+  { const O = at(new THREE.Matrix4(), -38.9, y0, -9.7);
+    S.g('cedar').cbox(at(O, 0, 0.45, 0), 0.7, 0.9, 0.5, 0.02); S.g('redLacquer').cbox(at(O, 0, 0.95, 0), 0.8, 0.08, 0.6, 0.01);
+    S.g('cedar').cyl(at(O, 0, 1.12, 0, 0, 0, 0.0), 0.08, 0.08, 0.26, 6); S.g('white').box(at(O, 0, 0.6, 0.26), 0.4, 0.3, 0.005);
+    carvedBoard(S, at(O, 0, 0.62, 0.27), 'おみくじ', { size: 0.08, wood: 'white', ink: 'redLacquer', frame: null });
+    const R = at(new THREE.Matrix4(), -46.2, y0, -10.0);
+    for (const sx of [-1.1, 1.1]) S.g('cedar').cbox(at(R, sx, 0.8, 0), 0.08, 1.6, 0.08, 0.01);
+    for (const y of [0.9, 1.2, 1.5]) { S.g('rope').cyl(at(R, 0, y, 0, 0, 0, Math.PI / 2), 0.008, 0.008, 2.2, 5); for (let x = -1.0; x < 1.0; x += rr(0.05, 0.11)) { S.g('white').cbox(at(R, x, y - 0.02, 0, 0, 0, rr(-0.3, 0.3)), 0.035, 0.07, 0.012, 0.004); S.g('white').box(at(R, x + 0.01, y - 0.09, 0.004), 0.02, 0.08, 0.003); } }
+    S.acts.push({ kind: 'omikuji', pos: new THREE.Vector3(-38.9, y0, -8.6), yaw: 0, r: 1.6 }); }
   return S;
 }
 // roof with a slight curve (反り) on both slopes, real pan tiles, gables with barge boards
@@ -433,10 +474,24 @@ export function groundAndTown(footprints, keep) {
       const y = Math.min(Hg(x, z), Hg(x + w, z + d)); const top = rr(4.4, 6.4); const rise = d / 2 * 0.45;
       cands.push({ x0: x, x1: x + w, z0: z, z1: z + d, y, top, rise });
       if ((keep && !keep.has(cands.length - 1)) || x < -85) { x += w + (chance(0.15) ? rr(1, 3) : 0.05); continue; } // west of x -85 is the new district now
-      S.g('plaster').box(at(new THREE.Matrix4(), x + w / 2, y + top / 2 - 0.3, z + d / 2), w - 0.1, top + 0.6, d - 0.2);
-      const a = Math.atan2(rise, d / 2 + 0.6), len = Math.hypot(rise, d / 2 + 0.6);
-      for (const sd of [1, -1]) S.g('roofslab').box(at(new THREE.Matrix4(), x + w / 2, y + top + rise / 2 - 0.1, z + d / 2 + sd * (d / 4 + 0.3), sd * a, 0, 0), w + 0.3, 0.1, len);
-      S.g('tile').cbox(at(new THREE.Matrix4(), x + w / 2, y + top + rise - 0.05, z + d / 2), w + 0.3, 0.22, 0.3, 0.02);
+      const flat = chance(0.12), alongZ = !flat && chance(0.4), rk = pick(['roofslab', 'roofslab', 'roofslabB', 'roofslabK', 'roofslabD']), wallK = pick(['plaster', 'plaster', 'stucco', 'plaster']);
+      const tt = flat ? top + rr(1.5, 3.5) : top;
+      S.g(MAT[wallK] ? wallK : 'plaster').box(at(new THREE.Matrix4(), x + w / 2, y + tt / 2 - 0.3, z + d / 2), w - 0.1, tt + 0.6, d - 0.2);
+      if (flat) { // small modern block: flat roof with a parapet, air-con units, a water tank
+        S.g('concrete').box(at(new THREE.Matrix4(), x + w / 2, y + tt + 0.35, z + d / 2), w, 0.12, d - 0.1);
+        for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) S.g('white').box(at(new THREE.Matrix4(), x + rr(1, w - 1), y + tt + 0.65, z + rr(1, d - 1)), 0.8, 0.55, 0.3);
+        if (chance(0.5)) S.g('steel').cyl(at(new THREE.Matrix4(), x + rr(1.5, w - 1.5), y + tt + 1.1, z + rr(1.5, d - 1.5)), 0.6, 0.6, 1.3, 10);
+      } else if (alongZ) { // ridge running north-south
+        const a2 = Math.atan2(rise, w / 2 + 0.4), len2 = Math.hypot(rise, w / 2 + 0.4);
+        for (const sd of [1, -1]) S.g(rk).box(at(new THREE.Matrix4(), x + w / 2 + sd * (w / 4 + 0.2), y + top + rise / 2 - 0.1, z + d / 2, 0, 0, -sd * a2), len2, 0.1, d + 0.3);
+        S.g('tile').cbox(at(new THREE.Matrix4(), x + w / 2, y + top + rise - 0.05, z + d / 2), 0.3, 0.22, d + 0.3, 0.02);
+      } else {
+        const a = Math.atan2(rise, d / 2 + 0.6), len = Math.hypot(rise, d / 2 + 0.6);
+        for (const sd of [1, -1]) S.g(rk).box(at(new THREE.Matrix4(), x + w / 2, y + top + rise / 2 - 0.1, z + d / 2 + sd * (d / 4 + 0.3), sd * a, 0, 0), w + 0.3, 0.1, len);
+        S.g('tile').cbox(at(new THREE.Matrix4(), x + w / 2, y + top + rise - 0.05, z + d / 2), w + 0.3, 0.22, 0.3, 0.02);
+      }
+      if (!flat && chance(0.25)) S.g('white').box(at(new THREE.Matrix4(), x + rr(0.8, w - 0.8), y + top * 0.55, z + (chance(0.5) ? -0.35 : d + 0.15)), 0.75, 0.55, 0.28); // air-con unit on a wall
+      if (chance(0.35)) { const gx = x + rr(1, w - 1), gz = z + d + 0.35; const g2 = new THREE.IcosahedronGeometry(rr(0.9, 1.6), 1); g2.scale(1, rr(0.8, 1.3), 1); S.g(chance(0.5) ? 'leaf' : 'leafD').add(at(new THREE.Matrix4(), gx, y + rr(1.2, 2.2), gz), g2); g2.dispose(); } // garden tree peeking between houses
       count++;
     }
     x += w + (chance(0.15) ? rr(1, 3) : 0.05);

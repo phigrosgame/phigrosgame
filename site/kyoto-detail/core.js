@@ -34,11 +34,11 @@ defMat('canal', 'mossy_stone_wall', 0xa9a79d, 2.4);
 defMat('slab', 'brushed_concrete', 0xc9c5bd, 1.6, {}, { worldUV: true });
 defMat('curb', 'brushed_concrete', 0xb0aba3, 1.2);
 defMat('yakisugi', 'japanese_wooden_wall', 0xffffff, 1.8);
-defMat('cedar', 'japanese_cedar_planks', 0x4f3e33, 1.6);
+defMat('cedar', 'japanese_cedar_planks', 0x6e5440, 1.6);
 defMat('cedarNew', 'japanese_cedar_planks', 0x8a6a50, 1.6);
 defMat('hinoki', 'hinoki_planks', 0xc1a888, 1.5);
-defMat('dark', 'dark_wood', 0x5e4a3c, 1.2);
-defMat('darkGrey', 'dark_wood', 0x6c625a, 1.2);
+defMat('dark', 'dark_wood', 0x7a604b, 1.2);
+defMat('darkGrey', 'dark_wood', 0x857a70, 1.2);
 defMat('stucco', 'white_stucco', 0xf2ede2, 2.5);
 defMat('clay', 'clay_plaster', 0xb9b3a8, 2.2);
 defMat('plaster', 'plastered_wall', 0xc9c4ba, 2.5);
@@ -51,12 +51,15 @@ defMat('rusty', 'rusty_corrugated_iron', 0xffffff, 1.4, { side: THREE.DoubleSide
 defMat('metal', 'metal_plate', 0x9a9c9c, 1.0, { metalness: 0.6 });
 defMat('blackMetal', 'metal_plate', 0x3a3a3a, 1.0, { metalness: 0.5 });
 defMat('gravel', 'gravel_floor', 0xbab3a6, 1.6);
-defMat('ground', 'rock_pitted_mossy', 0x8f8a7e, 3.0);
+defMat('ground', 'rock_pitted_mossy', 0x6d7064, 3.0);
 defMat('grass', 'leafy_grass', 0xc8d0b0, 2.0);
-defMat('lawn', 'leafy_grass', 0x9bbf6e, 2.0);
+defMat('lawn', 'leafy_grass', 0x7f9a62, 2.0);
 defMat('bark', 'japanese_zelkova_bark', 0x9a8c7c, 1.4);
 defMat('tatami', 'tatami_mat', 0xffffff, 1.8);
 defMat('roofslab', 'grey_roof_01', 0x7d828a, 1.2);
+defMat('roofslabB', 'grey_roof_01', 0x5f6b7c, 1.2);
+defMat('roofslabK', 'grey_roof_01', 0x6e5c50, 1.2);
+defMat('roofslabD', 'grey_roof_01', 0x4f5357, 1.2);
 defMat('tile', 'grey_roof_01', 0x5f646c, 0.6, { roughness: 0.5, metalness: 0.15 }, { noMap: true });
 defMat('tileNew', 'grey_roof_01', 0x464c55, 0.6, { roughness: 0.4, metalness: 0.2 }, { noMap: true });
 
@@ -88,7 +91,7 @@ export function makeMaterials() {
   MAT.rope = new THREE.MeshStandardMaterial({ color: 0xcdb98d, roughness: 1 });
   MAT.water = new THREE.MeshStandardMaterial({ color: 0x2c4144, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 });
   MAT.plastic = new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.55 });
-  MAT.vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45 });
+  MAT.vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide });
   return Promise.all(tasks);
 }
 function scaled(tx, e) {
@@ -145,7 +148,7 @@ function worldUV(m, scale) {
 
 // ---------- geometry sink ----------
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m3 = new THREE.Matrix3();
-export const VCOL = { void: [0x15110f, 0], terracotta: [0xa0583a, 0], soil: [0x3a2a1e, 0], leaf: [0x47622f, 0], leaf2: [0x6b8a3e, 0], blueP: [0x2d5fa8, 0], greenP: [0x3f7a4a, 0], yellowP: [0xd9a441, 0], redP: [0xc23b2a, 0], rubber: [0x1a1a1a, 0], steel: [0x8b9094, 0.85], brass: [0xa88a52, 0.8], blackMetal: [0x2e2e2e, 0.5], aluminum: [0xb9bcbd, 0.7], white: [0xe8e6e0, 0], plastic: [0xd9d6cf, 0], gold: [0xc19a4b, 0.9], blackLacquer: [0x141210, 0.1], redLacquer: [0xb3341f, 0], wire: [0x141414, 0], metal: [0x6f7376, 0.6], rope: [0xcdb98d, 0], cloth0: [0xe8e2d4, 0], cloth1: [0x7a8ba3, 0], cloth2: [0xc9a7a0, 0], cloth3: [0x5d6b52, 0], cloth4: [0x3d4a66, 0], awnR: [0xc2402a, 0], awnB: [0x2f5d8a, 0], awnY: [0xe0b23a, 0], awnG: [0x3f7a4a, 0], awnW: [0xf4efe4, 0], awnP: [0x9a3b6b, 0], skin: [0xd9b08c, 0], hair: [0x1d1714, 0], noodle: [0xe6cf8a, 0], broth: [0x9a6a3a, 0], egg: [0xf2efe4, 0], yolk: [0xe8a23a, 0], nori: [0x1c241c, 0], chashu: [0xb07a55, 0], negi: [0x6aa84f, 0], screen: [0x1a2a3a, 0.2], ceramicB: [0x3d5a7a, 0], ceramicG: [0x6f7f5a, 0], ceramicW: [0xf1ece0, 0], amber: [0x8a4a1a, 0], label: [0xe9dcc0, 0], apple: [0xb8282a, 0], orange: [0xe0861f, 0], persimmon: [0xd96a1e, 0], daikon: [0xefece2, 0], cabbage: [0x9cc06a, 0], stem: [0x4a3a22, 0], wood2: [0x8a6a48, 0], cushion: [0x8a3b3b, 0] };
+export const VCOL = { void: [0x15110f, 0], terracotta: [0xa0583a, 0], soil: [0x3a2a1e, 0], leaf: [0x47622f, 0], leaf2: [0x6b8a3e, 0], blueP: [0x2d5fa8, 0], greenP: [0x3f7a4a, 0], yellowP: [0xd9a441, 0], redP: [0xc23b2a, 0], rubber: [0x1a1a1a, 0], steel: [0x8b9094, 0.85], brass: [0xa88a52, 0.8], blackMetal: [0x2e2e2e, 0.5], aluminum: [0xb9bcbd, 0.7], white: [0xe8e6e0, 0], plastic: [0xd9d6cf, 0], gold: [0xc19a4b, 0.9], blackLacquer: [0x141210, 0.1], redLacquer: [0xb3341f, 0], wire: [0x141414, 0], metal: [0x6f7376, 0.6], rope: [0xcdb98d, 0], cloth0: [0xe8e2d4, 0], cloth1: [0x7a8ba3, 0], cloth2: [0xc9a7a0, 0], cloth3: [0x5d6b52, 0], cloth4: [0x3d4a66, 0], awnR: [0xc2402a, 0], awnB: [0x2f5d8a, 0], awnY: [0xe0b23a, 0], awnG: [0x3f7a4a, 0], awnW: [0xf4efe4, 0], awnP: [0x9a3b6b, 0], skin: [0xd9b08c, 0], hair: [0x1d1714, 0], noodle: [0xe6cf8a, 0], broth: [0x9a6a3a, 0], egg: [0xf2efe4, 0], yolk: [0xe8a23a, 0], nori: [0x1c241c, 0], chashu: [0xb07a55, 0], negi: [0x6aa84f, 0], screen: [0x1a2a3a, 0.2], ceramicB: [0x3d5a7a, 0], ceramicG: [0x6f7f5a, 0], ceramicW: [0xf1ece0, 0], amber: [0x8a4a1a, 0], label: [0xe9dcc0, 0], apple: [0xb8282a, 0], orange: [0xe0861f, 0], persimmon: [0xd96a1e, 0], daikon: [0xefece2, 0], cabbage: [0x9cc06a, 0], stem: [0x4a3a22, 0], wood2: [0x8a6a48, 0], cushion: [0x8a3b3b, 0], purpleF: [0x6a4fa3, 0], pinkF: [0xe08fb0, 0], blueF: [0x4d72d0, 0], hydraB: [0x7b8fd8, 0], hydraP: [0xb08ad0, 0], leafD: [0x2f4a24, 0], chrome: [0xd4d7da, 0.95], tomato: [0xc8261c, 0], eggplant: [0x3a1f44, 0], cucumber: [0x3e6a2a, 0], basket: [0xb8935a, 0], basketD: [0x8a6a3e, 0], takuan: [0xe8c23a, 0], shiba: [0x7a2a52, 0], tofu: [0xf3efe2, 0], kraft: [0xb08a5a, 0], greenTea: [0x5a7a3a, 0], ice: [0xdde8ee, 0.2], fishS: [0x9aa4ac, 0.6], bamboo: [0x9aa64a, 0] };
 const _c = new THREE.Color();
 export class Geo {
   constructor(vc) { this.p = []; this.n = []; this.u = []; this.i = []; this.vc = !!vc; this.c = []; this.cur = [1, 1, 1]; }

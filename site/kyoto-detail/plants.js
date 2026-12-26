@@ -71,7 +71,7 @@ export async function makePlantMaterials() {
       for (let j = 0; j < 70; j++) { const a = -Math.PI / 2 + lrr(-1.5, 1.5), L = lrr(30, 62); ctx.strokeStyle = ['#2b4a22', '#35562a', '#41632c', '#25401d'][Math.floor(lr() * 4)]; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); ctx.stroke(); } }
     ctx.restore(); }
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-  MAT.foliage = new THREE.MeshStandardMaterial({ map: tx, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.82, metalness: 0 });
+  MAT.foliage = new THREE.MeshStandardMaterial({ map: tx, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.82, metalness: 0 });
   MAT.foliage.name = 'foliage';
   MAT.culm = new THREE.MeshStandardMaterial({ color: 0x7d8c45, roughness: 0.55, metalness: 0 });
   MAT.culmDry = new THREE.MeshStandardMaterial({ color: 0xa79a62, roughness: 0.6, metalness: 0 });
@@ -236,7 +236,7 @@ export function plantChunks() {
   add('park-willow', -27, 4, -67.3, 5, (S, lv) => willow(S, lv, -27, -67.3, { y: pk.h(-27, -67.3), scale: 0.95 }), 82500);
   add('park-bamboo', -14, 4, -83, 5, (S, lv) => bambooGrove(S, lv, -19, -12.5, -83.7, -81.5, pk.h(-15, -82.5), 82600), 82600);
   // west district: willows on the river bed, maples on the west bank, pines and maples at the temple, bamboo behind it
-  for (let k = 0, z = -104; z < 56; z += 13, k++) { if (z > -52 && z < -38) continue; const x = -101.5, y = H(x, z); add('rwillow' + k, x, y + 3, z, 5, (S, lv) => willow(S, lv, x, z, { y, scale: rr(0.95, 1.15) }), 83000 + k * 41); }
+  for (let k = 0, z = -104; z < 56; z += 13, k++) { if (z > -52 && z < -38) continue; const x = -103.75, y = H(x, z); add('rwillow' + k, x, y + 3, z, 5, (S, lv) => willow(S, lv, x, z, { y, scale: rr(0.95, 1.15) }), 83000 + k * 41); }
   for (let k = 0, z = -76; z < 36; z += 11, k++) { if (z > -52 && z < -38) continue; const x = -137.5, y = 0.4 + (k % 2) * 0.2; add('wbmaple' + k, x, y + 3, z, 4, (S, lv) => maple(S, lv, x, z, { y, scale: rr(0.8, 1.0), tiles: [FT.MAPLE_G, FT.MAPLE_R, FT.MAPLE_Y], litter: true }), 83500 + k * 43); }
   for (const [k, [x, z, kind]] of [[-197, -60, 'pine'], [-224, -62, 'maple'], [-224, -91, 'maple'], [-196, -97, 'pine'], [-213, -95, 'maple'], [-206, -60, 'maple']].entries()) add('tmtree' + k, x, 12, z, 5, (S, lv) => kind === 'pine' ? pine(S, lv, x, z, { y: 9, scale: 1.1 }) : maple(S, lv, x, z, { y: 9, scale: 1.1, tiles: [FT.MAPLE_R, FT.MAPLE_R, FT.MAPLE_Y], litter: true }), 84000 + k * 47);
   add('tm-bamboo', -230, 13, -76, 12, (S, lv) => bambooGrove(S, lv, -234, -229, -100, -52, 9, 84500), 84500);

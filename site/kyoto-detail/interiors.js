@@ -71,7 +71,7 @@ export function ramenInterior(S, F, p, st, w, fl, y1, deep) {
     S.g('blackMetal').cyl(at(F, x, fl + 0.675, cz + 0.55), 0.15, 0.17, 0.02, 16);
     // condiments on the upper shelf, a bowl of ramen in front of some seats
     S.g('redLacquer').cyl(at(F, x - 0.05, fl + 1.3, cz - 0.17), 0.025, 0.025, 0.08, 10); S.g('white').cyl(at(F, x + 0.04, fl + 1.31, cz - 0.17), 0.022, 0.022, 0.1, 10); S.g('blackLacquer').cbox(at(F, x + 0.12, fl + 1.3, cz - 0.17), 0.08, 0.08, 0.06, 0.005);
-    ramenBowl(S, F, x, fl + 1.025, cz + 0.18, 0);
+    if (k % 3 !== 1) ramenBowl(S, F, x, fl + 1.025, cz + 0.18, 0); // empty places are where you can sit and be served
     S.g('glassClear').cyl(at(F, x - 0.16, fl + 1.07, cz + 0.2), 0.03, 0.035, 0.1, 10);
   }
   // menu boards hanging above the kitchen (carved wooden slats)
@@ -98,7 +98,7 @@ export function ramenInterior(S, F, p, st, w, fl, y1, deep) {
   // people: two cooks at the pots and the counter, customers eating, one at the table, one buying a ticket
   personSlot(S, F, 1.6, fl, zk + 1.0, Math.PI, 'Bandage_Loop', 'cook');
   personSlot(S, F, cm + 0.6, fl, cz - 0.6, 0, 'Interact', 'cook');
-  for (const k of [1, 4, 7]) act(S, F, cx0 + 0.3 + k * (cl - 0.6) / 7, fl + 0.76, cz + 0.55, 'seat', Math.PI);
+  for (const k of [1, 4, 7]) { const x = cx0 + 0.3 + k * (cl - 0.6) / 7; act(S, F, x, fl + 0.76, cz + 0.55, 'seat', Math.PI, { serve: new THREE.Vector3(x, fl + 1.025, cz + 0.18).applyMatrix4(F), from: new THREE.Vector3(x, fl + 1.025, cz - 0.45).applyMatrix4(F) }); }
   act(S, F, dx, fl, -1.2, 'ticket', 0);
   for (const k of [0, 2, 3, 5, 6]) personSlot(S, F, cx0 + 0.3 + k * (cl - 0.6) / 7, fl + 0.29, cz + 0.6, Math.PI, ['Sitting_Idle_Loop', 'Sitting_Talking_Loop', 'Sitting_Nodding_Loop'][k % 3], 'casual');
   personSlot(S, F, tx, fl + 0.06, tz + 0.6, Math.PI, 'Sitting_Talking_Loop', 'casual'); personSlot(S, F, tx, fl + 0.06, tz - 0.6, 0, 'Sitting_Nodding_Loop', 'kimono');
@@ -125,6 +125,7 @@ export function wagashiInterior(S, F, p, st, w, fl, y1, deep) {
   S.g('cedar').box(at(F, 0.1, (fl + ceil) / 2 + 0.2, (zg0 + zb) / 2), 0.03, ceil - fl, -zb + zg0);
   // display case of sweets
   const dx0 = 0.5, dx1 = w * 0.55, dz = -1.5, dl = dx1 - dx0, dm = (dx0 + dx1) / 2;
+  act(S, F, dm, fl, dz + 0.62, 'buy', Math.PI); // stand at the case and pick a sweet
   S.g('dark').cbox(at(F, dm, fl + 0.4, dz), dl, 0.8, 0.6, 0.01);
   S.g('glassClear').box(at(F, dm, fl + 1.05, dz), dl - 0.04, 0.5, 0.56);
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) S.g('brass').box(at(F, dm + sx * dl / 2, fl + 1.05, dz + sz * 0.28), 0.02, 0.5, 0.02);

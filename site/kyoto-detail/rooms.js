@@ -1,6 +1,7 @@
 // enterable ground floors for every house: built only when you come close (chunk level 2).
 // Machiya: earthen passage (doma) from the door to a kitchen at the back, raised wooden / tatami rooms beside it.
 // What fills the rooms depends on the house: home, food counter, cafe, shop by its trade, inn, barber.
+import { initRoomPapers, kamidana, tokonoma, byobu, photoFrames } from './detail.js';
 import { THREE, at, rr, rnd, chance, pick, setSeed } from './core.js';
 import { carvedBoard } from './signs.js';
 import { decal, T as WT } from './wear.js';
@@ -67,16 +68,17 @@ function stairs(S, F, x, z, fl, ceil, wood, dirX) { // 箱階段: stair chest, d
 }
 function fusuma(S, F, x0, x1, z, y0, y1, openFrom) { // sliding panels across x at z, the part beyond openFrom left out
   const n = Math.max(2, Math.round((x1 - x0) / 0.9)), pw = (x1 - x0) / n;
-  for (let k = 0; k < n; k++) { const cx = x0 + (k + 0.5) * pw; if (openFrom !== undefined && cx > openFrom) continue; S.g(k % 2 ? 'cloth0' : 'paperDim').box(at(F, cx, (y0 + y1) / 2, z + (k % 2) * 0.03), pw - 0.02, y1 - y0, 0.02); S.g('blackLacquer').cbox(at(F, cx, (y0 + y1) / 2, z + (k % 2) * 0.03), pw, y1 - y0 + 0.02, 0.03, 0.004); S.g('brass').cyl(at(F, cx + pw * 0.35, (y0 + y1) / 2, z + 0.02 + (k % 2) * 0.03, Math.PI / 2, 0, 0), 0.025, 0.025, 0.005, 10); }
+  for (let k = 0; k < n; k++) { const cx = x0 + (k + 0.5) * pw; if (openFrom !== undefined && cx > openFrom) continue; S.g('karakami').box(at(F, cx, (y0 + y1) / 2, z + (k % 2) * 0.03), pw - 0.02, y1 - y0, 0.02); S.g('blackLacquer').cbox(at(F, cx, (y0 + y1) / 2, z + (k % 2) * 0.03), pw, y1 - y0 + 0.02, 0.03, 0.004); S.g('brass').cyl(at(F, cx + pw * 0.35, (y0 + y1) / 2, z + 0.02 + (k % 2) * 0.03, Math.PI / 2, 0, 0), 0.025, 0.025, 0.005, 10); }
   S.g('dark').cbox(at(F, (x0 + x1) / 2, y1 + 0.05, z), x1 - x0, 0.1, 0.1, 0.008);
 }
 function tatamiRoom(S, F, x0, x1, z0, z1, y) { // mats laid in rows with black borders
-  const mw = 0.9, ml = 1.8; for (let z = z0; z > z1 + 0.3; z -= mw) for (let x = x0; x < x1 - 0.3; x += ml) { const xe = Math.min(x1, x + ml), ze = Math.max(z1, z - mw); S.g('tatami').cbox(at(F, (x + xe) / 2, y - 0.02, (z + ze) / 2), xe - x - 0.01, 0.05, z - ze - 0.01, 0.005); S.g('blackLacquer').box(at(F, (x + xe) / 2, y + 0.006, z - 0.02), xe - x - 0.01, 0.004, 0.04); }
+  const mw = 0.9, ml = 1.8; for (let z = z0; z > z1 + 0.3; z -= mw) for (let x = x0; x < x1 - 0.3; x += ml) { const xe = Math.min(x1, x + ml), ze = Math.max(z1, z - mw); S.g('tatami').cbox(at(F, (x + xe) / 2, y - 0.02, (z + ze) / 2), xe - x - 0.01, 0.05, z - ze - 0.01, 0.005); S.g('blackLacquer').box(at(F, (x + xe) / 2, y + 0.006, z - 0.02), xe - x - 0.01, 0.004, 0.04); S.g('cloth4').box(at(F, (x + xe) / 2, y + 0.006, ze + 0.02), xe - x - 0.01, 0.004, 0.04); for (let q = 0; q < 6; q++) S.g('gold').box(at(F, x + (q + 0.5) * (xe - x) / 6, y + 0.009, ze + 0.02), 0.05, 0.002, 0.012); } // 畳縁 on both long sides, with a woven pattern
 }
 function pend(S, F, x, y, z) { S.g('wire').cyl(at(F, x, y - 0.25, z), 0.004, 0.004, 0.5, 4); S.g('paperGlow').cyl(at(F, x, y - 0.65, z), 0.2, 0.24, 0.3, 16); S.g('dark').cyl(at(F, x, y - 0.49, z), 0.21, 0.21, 0.02, 16); }
 
 // ---------- machiya ground floor ----------
 export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
+  initRoomPapers();
   setSeed(st.seed + 4242);
   const role = roleOf(p, st), ceil = y1 - 0.14, D = deep - 1.2, bay = w / nb;
   let e0 = entr * bay, e1 = (entr + 1) * bay; if (e1 - e0 < 1.25) { const m = (e0 + e1) / 2; e0 = Math.max(0.1, m - 0.62); e1 = Math.min(w - 0.1, m + 0.62); }
@@ -110,6 +112,10 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
     // front room: low table with tea, cushions, TV, chest of drawers; back room behind sliding panels: altar, futons, kotatsu
     fusuma(S, F, big[0] + 0.05, big[1] - 0.05, -2.0, ry + 0.03, ry + 1.8, bx + 0.2);
     chabudai(S, F, bx, ry + 0.03, -3.2); teaSet(S, F, bx, ry + 0.38, -3.2);
+    { const wallLeft = big[0] < 0.35, wx = wallLeft ? big[0] : big[1], dir = wallLeft ? 1 : -1;
+      kamidana(S, F, wx, ry + 1.95, -2.7, dir); // 神棚 high on the wall of the front room
+      if (D > 4.6) tokonoma(S, F, bx, ry + 0.03, -D + 0.1, Math.min(1.6, bw - 0.4)); // 床の間 with a scroll at the back
+      else if (D > 4.0) byobu(S, F, bx, ry + 0.03, -D + 0.4, Math.min(2.4, bw * 0.7), 1.2); }
     zabuton(S, F, bx, ry + 0.03, -2.55, 'cloth1'); zabuton(S, F, bx, ry + 0.03, -3.85, 'cloth2'); act(S, F, bx, ry + 0.11, -3.85, 'seat', 0, { eye: 0.85 });
     S.g('blackLacquer').cbox(at(F, big[1] - 0.35, ry + 0.25, -3.2), 0.5, 0.5, 0.9, 0.01); S.g('blackLacquer').cbox(at(F, big[1] - 0.4, ry + 0.75, -3.2, 0, -Math.PI / 2, 0), 0.9, 0.5, 0.06, 0.01); // TV on a stand
     S.g(st.wood).cbox(at(F, big[0] + 0.3, ry + 0.55, -4.6), 0.45, 1.1, 0.9, 0.01); for (let k = 0; k < 4; k++) S.g('brass').cyl(at(F, big[0] + 0.53, ry + 0.2 + k * 0.25, -4.6, 0, 0, Math.PI / 2), 0.02, 0.02, 0.01, 8);
@@ -156,6 +162,9 @@ export function machiyaRooms(S, F, p, st, w, fl, y1, deep, nb, entr) {
     for (let k = 0; k < 6; k++) S.g(pick(['cloth1', 'cloth4', 'redP'])).cbox(at(F, (e0 + e1) / 2 - 0.4 + (k % 3) * 0.3, fl + 0.03 + Math.floor(k / 3) * 0.35, -0.9), 0.1, 0.04, 0.26, 0.01); // slippers
     person(S, F, bx, ry, -2.0, 0, 'Counter_Idle_Loop', 'kimono'); person(S, F, e1 - 0.35, fl, -2.9, Math.PI / 2, 'Idle_Talking_Loop', 'casual');
     fusuma(S, F, big[0] + 0.05, big[1] - 0.05, -2.5, ry + 0.03, ry + 1.8);
+    byobu(S, F, bx, ry + 0.03, -2.2, Math.min(2.2, bw * 0.6), 1.1); // gold screen behind the front desk
+    { const wallLeft = big[0] < 0.35, wx = wallLeft ? big[0] : big[1]; photoFrames(S, F, wx, ry + 1.5, -2.9, wallLeft ? 1 : -1, Math.min(6, Math.floor((D - 3.2) / 0.62))); } // your photos, framed
+    if (D > 4.6) tokonoma(S, F, bx, ry + 0.03, -D + 0.1, Math.min(1.6, bw - 0.4));
   } else if (role === 'barber') {
     for (let k = 0; k < 2; k++) { const z = -1.4 - k * 1.5; S.g('redLacquer').cbox(at(F, bx, ry + 0.45, z), 0.6, 0.18, 0.6, 0.04); S.g('redLacquer').cbox(at(F, bx - 0.25, ry + 0.85, z, 0, 0, 0.25), 0.12, 0.7, 0.55, 0.04); S.g('steel').cyl(at(F, bx, ry + 0.2, z), 0.2, 0.25, 0.36, 14); S.g('glassClear').box(at(F, big[0] + 0.12, ry + 1.25, z), 0.01, 0.9, 0.7); S.g('white').cbox(at(F, big[0] + 0.2, ry + 0.8, z), 0.25, 0.04, 0.7, 0.01); }
     person(S, F, bx, ry + 0.12, -1.4, -Math.PI / 2, 'Sitting_Idle_Loop', 'casual'); person(S, F, bx + 0.5, ry, -1.6, -Math.PI / 2 - 0.5, 'Bandage_Loop', 'cook');

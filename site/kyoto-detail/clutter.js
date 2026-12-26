@@ -15,9 +15,44 @@ export function pottedPlant(S, M, size = 1) {
   S.g(chance(0.7) ? 'terracotta' : pick(['blueP', 'white', 'blackLacquer'])).add(M, pot); pot.dispose();
   S.g('soil').cyl(at(M, 0, h - 0.01, 0), r * 0.95, r * 0.95, 0.01, 12);
   const kind = rnd();
-  if (kind < 0.45) shrubCards(S, at(M, 0, h + r * 0.5, 0), r * 1.5, 0.2 * size, FT.IVY, 16);
+  if (kind < 0.62) { plantSpecies(S, M, size, h, r, Math.floor(rnd() * 5)); return; }
+  if (kind < 0.72) shrubCards(S, at(M, 0, h + r * 0.5, 0), r * 1.5, 0.2 * size, FT.IVY, 16);
   else if (kind < 0.8) { for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, l = rr(0.25, 0.5) * size; S.g('leaf2').add(at(M, Math.cos(a) * 0.03, h + l / 2, Math.sin(a) * 0.03, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35), new THREE.BoxGeometry(0.035 * size, l, 0.004)); } }
   else { S.g('dark').cyl(at(M, 0, h + 0.25 * size, 0), 0.015 * size, 0.022 * size, 0.5 * size, 8); shrubCards(S, at(M, 0, h + 0.5 * size, 0), 0.16 * size, 0.2 * size, pick([FT.MAPLE_G, FT.MAPLE_R, FT.PINE]), 12); }
+}
+// potted plants by species: 松 bonsai, 楓 bonsai, 朝顔 on a bamboo frame, 紫陽花, 南天
+function plantSpecies(S, M, size, h, r, sp) {
+  if (sp === 0 || sp === 1) { // bonsai: shallow pot replaced by the round one already drawn; curved trunk, foliage pads
+    const pts = []; const lean = rr(-0.5, 0.5); for (let k = 0; k <= 5; k++) { const t = k / 5; pts.push(new THREE.Vector3(Math.sin(t * 2.4 + lean) * 0.06 * size, h + t * 0.42 * size, Math.cos(t * 1.7) * 0.03 * size)); }
+    const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.022 * size, 6, false); S.g('stem').add(M, tg); tg.dispose();
+    for (let k = 0; k < 4; k++) { const p = pts[2 + (k % 4)] || pts[5]; shrubCards(S, at(M, p.x + rr(-0.1, 0.1) * size, p.y + 0.04, p.z + rr(-0.08, 0.08) * size), 0.1 * size, 0.12 * size, sp === 0 ? FT.PINE : pick([FT.MAPLE_R, FT.MAPLE_G, FT.MAPLE_Y]), 7); }
+  } else if (sp === 2) { // 朝顔: three stakes tied at the top, rings, vine leaves and trumpet flowers
+    const H2 = 0.75 * size;
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; S.g('bamboo').cyl(at(M, Math.cos(a) * r * 0.5, h + H2 / 2, Math.sin(a) * r * 0.5, Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12), 0.006, 0.006, H2, 5); }
+    for (const y of [0.3, 0.55]) S.g('bamboo').add(at(M, 0, h + y * H2 / 0.75, 0, Math.PI / 2, 0, 0), new THREE.TorusGeometry(r * 0.5 * (1 - y * 0.25), 0.004, 3, 14));
+    const fc = pick(['purpleF', 'blueF', 'pinkF']);
+    for (let k = 0; k < 26; k++) { const a = rr(0, 6.28), y = rr(0.05, 0.95) * H2, rad = r * 0.55 * (1 - y / H2 * 0.3);
+      if (k % 4 === 0) { const T = at(M, Math.cos(a) * rad * 1.1, h + y, Math.sin(a) * rad * 1.1, 0, -a, Math.PI / 2); const cg = new THREE.CylinderGeometry(0.04 * size, 0.006, 0.05 * size, 10, 1, true); S.g(fc).add(T, cg); cg.dispose(); S.g('white').cyl(at(T, 0, 0.026 * size, 0), 0.012, 0.012, 0.003, 8); }
+      else S.g('leaf2').add(at(M, Math.cos(a) * rad, h + y, Math.sin(a) * rad, rr(-0.5, 0.5), -a, rr(-0.4, 0.4)), new THREE.CircleGeometry(0.035 * size, 6)); }
+  } else if (sp === 3) { // 紫陽花: leaves and round flower heads of little florets
+    for (let k = 0; k < 14; k++) { const a = rr(0, 6.28), d = rr(0, r); S.g('leafD').add(at(M, Math.cos(a) * d, h + rr(0.05, 0.25) * size, Math.sin(a) * d, rr(-0.8, -0.2), a, 0), new THREE.CircleGeometry(0.06 * size, 7)); }
+    const fc = pick(['hydraB', 'hydraP', 'white']);
+    for (let k = 0; k < 3 + Math.floor(rnd() * 2); k++) { const a = k * 2.1 + rr(-0.3, 0.3), cx = Math.cos(a) * r * 0.6, cz = Math.sin(a) * r * 0.6, cy = h + rr(0.25, 0.34) * size;
+      for (let q = 0; q < 14; q++) { const u = rr(0, 6.28), v = rr(0, 1.4), R = 0.075 * size; S.g(fc).add(at(M, cx + Math.cos(u) * Math.sin(v) * R, cy + Math.cos(v) * R, cz + Math.sin(u) * Math.sin(v) * R), new THREE.IcosahedronGeometry(0.022 * size, 0)); } }
+  } else { // 南天: thin canes, compound leaves, red berry clusters
+    for (let k = 0; k < 5; k++) { const a = k * 1.3, l = rr(0.4, 0.7) * size, T = at(M, Math.cos(a) * 0.03, h, Math.sin(a) * 0.03, Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15); S.g('stem').cyl(at(T, 0, l / 2, 0), 0.006, 0.008, l, 5);
+      for (let q = 0; q < 5; q++) S.g('leaf2').add(at(T, rr(-0.08, 0.08), l * rr(0.5, 1), rr(-0.08, 0.08), rr(-1, 1), rr(0, 6), 0), new THREE.CircleGeometry(0.03 * size, 5));
+      if (k % 2 === 0) for (let q = 0; q < 8; q++) S.g('redP').add(at(T, rr(-0.03, 0.03), l + rr(-0.05, 0.02), rr(-0.03, 0.03)), new THREE.IcosahedronGeometry(0.01, 0)); }
+  }
+}
+// 生け花 at a shop door: low stand, vase, branch line, flowers
+export function ikebana(S, M) {
+  S.g('dark').cbox(at(M, 0, 0.32, 0), 0.42, 0.04, 0.32, 0.006); for (const [x, z] of [[-0.18, -0.13], [0.18, -0.13], [0.18, 0.13], [-0.18, 0.13]]) S.g('dark').cbox(at(M, x, 0.15, z), 0.03, 0.3, 0.03, 0.004);
+  const v = new THREE.LatheGeometry([[0, 0], [0.07, 0], [0.1, 0.06], [0.06, 0.2], [0.05, 0.24], [0.07, 0.27]].map(([r, y]) => new THREE.Vector2(r, y)), 14); S.g(pick(['ceramicB', 'ceramicG', 'blackLacquer'])).add(at(M, 0, 0.34, 0), v); v.dispose();
+  const fc = pick(['redP', 'pinkF', 'white', 'yellowP', 'purpleF']);
+  for (let k = 0; k < 3; k++) { const pts = []; const a = (k - 1) * 0.7, L = [0.75, 0.5, 0.32][k]; for (let q = 0; q <= 4; q++) { const t = q / 4; pts.push(new THREE.Vector3(Math.sin(a) * t * L * 0.8, 0.6 + t * L * Math.cos(a * 0.6), Math.cos(a) * t * 0.08)); }
+    const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.006, 4, false); S.g('stem').add(M, tg); tg.dispose();
+    for (let q = 1; q <= 4; q++) { const p = pts[q]; if (k === 0) S.g('leaf2').add(at(M, p.x, p.y, p.z, rr(-1, 1), rr(0, 6), 0), new THREE.CircleGeometry(0.03, 6)); else { S.g(fc).add(at(M, p.x, p.y, p.z), new THREE.IcosahedronGeometry(0.03, 0)); S.g('yellowP').add(at(M, p.x, p.y + 0.02, p.z), new THREE.IcosahedronGeometry(0.008, 0)); } } }
 }
 export function bicycle(S, M) {
   blobShade(S, M, 1.9, 0.55);
@@ -31,9 +66,22 @@ export function bicycle(S, M) {
   S.g('steel').cyl(at(M, 0.38, 0.98, 0, Math.PI / 2, 0, 0), 0.012, 0.012, 0.55, 6);
   for (const s of [-1, 1]) S.g('rubber').cyl(at(M, 0.38, 0.98, s * 0.25, Math.PI / 2, 0, 0), 0.018, 0.018, 0.1, 8);
   // front basket (mamachari) and rear carrier, kickstand
-  S.g('steel').cbox(at(M, 0.58, 0.9, 0), 0.3, 0.2, 0.32, 0.01); S.g('steel').box(at(M, -0.48, 0.72, 0), 0.4, 0.015, 0.16);
+  for (const y of [0.8, 1.0]) { S.g('steel').box(at(M, 0.58, y, 0.16), 0.3, 0.008, 0.008); S.g('steel').box(at(M, 0.58, y, -0.16), 0.3, 0.008, 0.008); S.g('steel').box(at(M, 0.43, y, 0), 0.008, 0.008, 0.32); S.g('steel').box(at(M, 0.73, y, 0), 0.008, 0.008, 0.32); }
+  S.g('steel').box(at(M, 0.58, 0.8, 0), 0.3, 0.006, 0.32); for (let k = 0; k <= 10; k++) { S.g('steel').box(at(M, 0.73, 0.9, -0.16 + k * 0.032), 0.004, 0.2, 0.004); S.g('steel').box(at(M, 0.43, 0.9, -0.16 + k * 0.032), 0.004, 0.2, 0.004); }
+  S.g('steel').box(at(M, -0.48, 0.72, 0), 0.4, 0.015, 0.16);
   S.g('steel').cyl(at(M, 0, 0.33, 0, Math.PI / 2, 0, 0), 0.09, 0.09, 0.012, 16);
   S.g('steel').box(at(M, -0.2, 0.15, 0.08, 0.3, 0, 0), 0.01, 0.3, 0.012);
+  // fenders, chain guard, chainring teeth, cranks and pedals, bell, lamp, lock ring, reflector, wire basket
+  for (const x of [-0.52, 0.52]) { const f = new THREE.TorusGeometry(0.335, 0.022, 4, 16, Math.PI * 0.62); f.scale(1, 1, 1.6); S.g(col).add(at(M, x, 0.33, 0, 0, 0, x < 0 ? Math.PI * 0.32 : Math.PI * 0.06), f); f.dispose(); }
+  S.g(col).cbox(at(M, -0.25, 0.32, 0.05, 0, 0, -0.04), 0.62, 0.11, 0.012, 0.01);
+  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; S.g('steel').box(at(M, Math.cos(a) * 0.1, 0.33 + Math.sin(a) * 0.1, 0.012, 0, 0, a), 0.012, 0.012, 0.006); }
+  for (const s2 of [-1, 1]) { S.g('steel').box(at(M, s2 * 0.06, 0.33 - s2 * 0.08, s2 * 0.06, 0, 0, s2 * 0.6), 0.025, 0.17, 0.012); S.g('rubber').cbox(at(M, s2 * 0.11, 0.33 - s2 * 0.15, s2 * 0.11), 0.1, 0.022, 0.06, 0.006); }
+  S.g('chrome').add(at(M, 0.38, 1.0, 0.16), new THREE.SphereGeometry(0.025, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2));
+  S.g('chrome').cyl(at(M, 0.72, 0.62, 0, 0, 0, Math.PI / 2), 0.04, 0.05, 0.08, 12); S.g('white').cyl(at(M, 0.765, 0.62, 0, 0, 0, Math.PI / 2), 0.035, 0.035, 0.005, 12);
+  S.g('steel').add(at(M, -0.52, 0.33, 0.03, 0, 0, 0), new THREE.TorusGeometry(0.1, 0.012, 4, 12, Math.PI * 1.4));
+  S.g('redP').cbox(at(M, -0.72, 0.68, 0), 0.02, 0.05, 0.08, 0.008);
+  for (let k = 0; k <= 10; k++) S.g('steel').box(at(M, 0.43 + k * 0.03, 0.9, 0.16), 0.004, 0.2, 0.004);
+  for (let k = 0; k <= 10; k++) S.g('steel').box(at(M, 0.43 + k * 0.03, 0.9, -0.16), 0.004, 0.2, 0.004);
 }
 function umbrellaStand(S, M) {
   blobShade(S, M, 0.55, 0.55);
@@ -54,14 +102,21 @@ function extinguisher(S, M) { S.g('redP').cbox(at(M, 0, 0.45, 0.12), 0.32, 0.6, 
 function bucket(S, M) { blobShade(S, M, 0.5, 0.5); const g = new THREE.LatheGeometry([new THREE.Vector2(0, 0), new THREE.Vector2(0.13, 0), new THREE.Vector2(0.16, 0.26), new THREE.Vector2(0.155, 0.26), new THREE.Vector2(0.12, 0.02)], 16); S.g('cedarNew').add(M, g); g.dispose(); for (const y of [0.05, 0.21]) S.g('steel').add(at(M, 0, y, 0, Math.PI / 2, 0, 0), new THREE.TorusGeometry(0.135 + y * 0.12, 0.006, 4, 18)); }
 
 // clutter in front of one house (called from the fine house build). F = facade frame, ground(x) local ground height
+export const PLACE = { doorClutter: 0, acDoor: 0, acFloat: 0, slots: 0 };
+export function doorX(st, w) { const nb = Math.max(2, Math.round(w / 1.75)), bay = w / nb; return st.type.startsWith('modern') ? w - 0.6 : (st.entrance + 0.5) * bay; }
 export function houseClutter(S, F, p, st, w, ground, fl) {
   if (p.kind === 'ramen' || p.kind === 'wagashi') { pottedPlant(S, at(F, 0.3, ground(0.3), 0.35), 1.2); pottedPlant(S, at(F, w - 0.4, ground(w - 0.4), 0.35), 0.9); if (p.kind === 'wagashi') bucket(S, at(F, w - 0.8, ground(w - 0.8), 0.3)); return; }
   const z0 = st.setback > 0 ? 0.25 : 0.3;
   let x = 0.2;
   const slots = [];
   while (x < w - 0.3) { slots.push(x); x += rr(0.6, 1.4); }
+  const dx = doorX(st, w); let ike = -9;
+  if (st.shop && chance(0.55)) { ike = dx + (dx > w / 2 ? -0.95 : 0.95); if (ike > 0.3 && ike < w - 0.3) ikebana(S, at(F, ike, ground(ike), z0 + 0.1)); else ike = -9; }
   for (const sx of slots) {
-    const r = rnd(); const y = ground(sx);
+    const r = rnd(); const y = ground(sx); PLACE.slots++;
+    const span = r < 0.32 ? 0.75 : r < 0.42 ? 1.3 : 0.45; // how far along the facade the item reaches
+    if (sx + span > dx - 0.6 && sx - 0.2 < dx + 0.6) { PLACE.doorClutter++; continue; } // keep the doorway clear
+    if (sx + span > ike - 0.35 && sx - 0.2 < ike + 0.35) continue;
     if (r < 0.32) { const n = 1 + Math.floor(rnd() * 4); for (let k = 0; k < n; k++) pottedPlant(S, at(F, sx + k * 0.24, ground(sx + k * 0.24), z0 + (k % 2) * 0.15), rr(0.6, 1.3)); }
     else if (r < 0.42 && !p.alley) bicycle(S, at(F, sx + 0.4, y, z0 + 0.35, 0, rr(-0.15, 0.15), 0));
     else if (r < 0.47) umbrellaStand(S, at(F, sx, y, z0));
@@ -115,6 +170,10 @@ export function buildPole(S, pole, H, lv) {
       for (let k = 0; k < 12; k++) S.g('steel').box(at(T, 0, 0, 0, 0, k * Math.PI / 6, 0), 0.6, 0.6, 0.01);
       for (let k = 0; k < 2; k++) S.g('white').cyl(at(T, -0.1 + k * 0.2, 0.52, 0), 0.03, 0.04, 0.14, 8);
       S.g('steel').cbox(at(P, 0, top - 1.75, 0.17), 0.08, 0.6, 0.12, 0.01);
+      for (const sx of [-0.35, 0, 0.35]) { S.g('white').cyl(at(P, sx, top - 1.05, 0.2, 0.35, 0, 0), 0.025, 0.025, 0.28, 8); S.g('steel').cyl(at(P, sx, top - 0.9, 0.24, 0.35, 0, 0), 0.008, 0.008, 0.12, 6); for (let k = 0; k < 3; k++) S.g('white').cyl(at(P, sx, top - 1.18 + k * 0.05, 0.16, 0.35, 0, 0), 0.04, 0.04, 0.012, 10); } // fuse cutouts (COS)
+      S.g('steel').box(at(P, 0, top - 1.2, 0.12), 1.0, 0.05, 0.05);
+      S.g('white').cyl(at(P, 0.5, top - 1.3, 0.12), 0.035, 0.03, 0.2, 10); // lightning arrester
+      S.g('wire').cyl(at(P, 0.16, (top - 2.5) / 2 + 0.3, 0.16), 0.006, 0.006, top - 2.5, 4); // ground wire
       sag(S, tops[1], new THREE.Vector3(-0.1, 0.55, 0).applyMatrix4(T), 0.05, 0.008, 6);
       // street lamp arm
       S.g('steel').cyl(at(P, 0, 5.6, 0.5, Math.PI / 2 - 0.2, 0, 0), 0.03, 0.03, 1.0, 8);
@@ -157,6 +216,15 @@ export function vending(S, M, n = 1) {
     S.g('rubber').cbox(at(Mk, 0, 0.18, 0.37), 0.6, 0.18, 0.04, 0.01);
     const g = new THREE.PlaneGeometry(0.85, 1.3); g.applyMatrix4(at(Mk, 0, 1.05, 0.362)); faces.push(g);
     S.g('plastic').cyl(at(Mk, 0.55, 0.4, 0.2), 0.12, 0.1, 0.8, 12); // can bin
+    // 3D sample bottles behind the glass, a button under each, coin/bill slots, return lever, logo panel
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) { const x = -0.33 + q * 0.13, y = 1.55 - r * 0.29; const c = ['yellowP', 'greenP', 'redP', 'blueP', 'white', 'amber'][(q + r * 2) % 6];
+      S.g(c).cyl(at(Mk, x, y, 0.37), 0.028, 0.03, 0.15, 10); S.g(c).cyl(at(Mk, x, y + 0.09, 0.37), 0.012, 0.022, 0.035, 8); S.g('white').cyl(at(Mk, x, y + 0.115, 0.37), 0.013, 0.013, 0.015, 8);
+      S.g(q % 3 === 0 ? 'redP' : 'white').cbox(at(Mk, x, y - 0.12, 0.372), 0.06, 0.025, 0.02, 0.006); }
+    S.g('glassClear').box(at(Mk, 0, 1.25, 0.405), 0.86, 0.95, 0.008);
+    S.g('steel').cbox(at(Mk, 0.32, 0.72, 0.37), 0.08, 0.14, 0.03, 0.008); S.g('blackMetal').box(at(Mk, 0.32, 0.76, 0.386), 0.012, 0.04, 0.004);
+    S.g('steel').cbox(at(Mk, 0.2, 0.72, 0.37), 0.1, 0.05, 0.03, 0.008); S.g('blackMetal').box(at(Mk, 0.2, 0.72, 0.386), 0.07, 0.008, 0.004);
+    S.g('chrome').cyl(at(Mk, 0.32, 0.6, 0.38, Math.PI / 2, 0, 0), 0.015, 0.015, 0.03, 8);
+    S.g('redP').cbox(at(Mk, 0, 1.78, 0.37), 0.9, 0.08, 0.02, 0.01);
   }
   S.obj(new THREE.Mesh(mergeGeos(faces), vendFace()));
 }
@@ -170,4 +238,10 @@ export function postBox(S, M) {
   S.g('redP').cyl(at(M, 0, 0.65, 0), 0.24, 0.24, 1.0, 20); S.g('redP').add(at(M, 0, 1.15, 0), new THREE.SphereGeometry(0.24, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2));
   S.g('rubber').box(at(M, 0, 0.95, 0.235), 0.24, 0.035, 0.02); S.g('white').box(at(M, 0, 0.7, 0.24), 0.16, 0.12, 0.005);
   S.g('blackMetal').cyl(at(M, 0, 0.08, 0), 0.18, 0.2, 0.16, 16);
+  // two slots with lips, 〒 mark, collection plate, door seam, keyhole
+  for (const y of [0.98, 0.9]) { S.g('rubber').box(at(M, 0, y, 0.24), 0.2, 0.018, 0.012); S.g('redP').cbox(at(M, 0, y + 0.02, 0.25), 0.24, 0.012, 0.03, 0.004); }
+  S.g('white').box(at(M, 0, 1.18, 0.205), 0.12, 0.014, 0.008); S.g('white').box(at(M, 0, 1.15, 0.208), 0.12, 0.014, 0.008); S.g('white').box(at(M, 0, 1.1, 0.21), 0.016, 0.1, 0.008);
+  S.g('white').cbox(at(M, 0, 0.55, 0.238), 0.18, 0.22, 0.006, 0.004); for (let k = 0; k < 4; k++) S.g('rubber').box(at(M, 0, 0.62 - k * 0.045, 0.243), 0.13, 0.008, 0.002);
+  for (const sx of [-0.1, 0.1]) S.g('blackMetal').box(at(M, sx, 0.45, 0.231), 0.004, 0.5, 0.004);
+  S.g('chrome').cyl(at(M, 0.07, 0.35, 0.236, Math.PI / 2, 0, 0), 0.012, 0.012, 0.01, 10);
 }

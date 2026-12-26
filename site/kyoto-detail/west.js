@@ -1,5 +1,6 @@
 // west district (phase 3): river with a walk along its bed and a stone wall, stepping stones, a long bridge,
 // riverside street with tram tracks and a small stop, winding slope street, temple with a bell tower.
+import { stoneCourses, tsukubai, kumimono, kibana } from './detail.js';
 import { THREE, MAT, Sink, at, rr, rnd, chance, pick, clamp, lerp, setSeed } from './core.js';
 import { STREETS, H as H0, H2a } from './plan.js';
 import { carvedBoard } from './signs.js';
@@ -10,6 +11,7 @@ const I = () => new THREE.Matrix4();
 const ST = id => STREETS.find(s => s.id === id);
 const KBh = z => ST('KB').h(0, z);
 const WATER = z => KBh(z) - 3.35;
+export const RIVER_WATER = WATER;
 export const RIVER = { x0: -133, x1: -104 };
 
 export function westChunks() {
@@ -42,7 +44,8 @@ function river(S, lv, z0, z1) {
   for (let z = z0; z < z1 - 0.01; z += 1) {
     const e = Math.min(z1, z + 1), cz = (z + e) / 2; if (gaps.some(([a, b]) => cz > a && cz < b)) continue;
     const top = KBh(cz), bot = top - 2.8;
-    S.g('stone').cbox(at(I(), -96.5, (top + bot) / 2 - 0.1, cz), 1.0, top - bot + 0.2, e - z, 0.02);
+    S.g('stone').cbox(at(I(), -96.45, (top + bot) / 2 - 0.1, cz), 0.9, top - bot + 0.2, e - z, 0.02);
+    if (lv) stoneCourses(S, at(I(), -96.98, 0, 0, 0, -Math.PI / 2, 0), z, e, bot - 0.3, top, 0, { depth: 0.36 }); // ishigaki: every stone its own block
     S.g('stone').cbox(at(I(), -96.3, top + 0.2, cz), 0.5, 0.4, e - z + 0.01, 0.04); // coping
     if (lv && Math.round(z) % 2 === 0) { S.g('cedar').cbox(at(I(), -96.25, top + 0.75, cz), 0.1, 0.7, 0.1, 0.01); }
     if (lv) S.g('cedar').cbox(at(I(), -96.25, top + 1.05, cz), 0.08, 0.08, e - z + 0.02, 0.01);
@@ -115,6 +118,7 @@ function temple(S, lv) {
   const G = at(I(), s.x1 - 0.3, y, -76, 0, Math.PI / 2, 0);
   for (const sx of [-2.6, -1.0, 1.0, 2.6]) for (const sz of [-1.2, 1.2]) S.g('cedar').cyl(at(G, sx, 2.2, sz), 0.17, 0.17, 4.4, 14);
   S.g('cedar').cbox(at(G, 0, 4.3, 0), 6.0, 0.3, 2.8, 0.03);
+  if (lv) { kumimono(S, G, [-2.6, -1.0, 1.0, 2.6], 1.4, 4.0, 'cedar', 6.2); kumimono(S, at(G, 0, 0, 0, 0, Math.PI, 0), [-2.6, -1.0, 1.0, 2.6], 1.4, 4.0, 'cedar', 6.2); for (const sz of [-1.2, 1.2]) { kibana(S, G, -3.0, 4.3, sz, -1, 'cedar'); kibana(S, G, 3.0, 4.3, sz, 1, 'cedar'); } }
   if (lv) roofCurved(S, G, 7.4, 4.6, 4.6, 1.7, st); else S.g('roofslab').box(at(G, 0, 5.3, 0), 7.4, 1.6, 4.6);
   carvedBoard(S, at(G, 0, 3.75, 1.45), '清水山', { size: 0.2, wood: 'blackLacquer', ink: 'gold', frame: 'gold' });
   for (let k = 0; k < 5; k++) S.g('stone').cbox(at(I(), s.x1 + 0.6 - k * 0.0, y - 0.1, -76), 1.2, 0.2, 4.6, 0.03);
@@ -131,13 +135,21 @@ function temple(S, lv) {
   S.g('cedar').box(at(Hm, 0, 3.2, -4.15), 11.4, 4.3, 0.1); for (const sx of [-1, 1]) S.g('cedar').box(at(Hm, sx * 5.65, 3.2, 0), 0.1, 4.3, 8.2);
   for (let k = 0; k < 6; k++) { const x = -4.65 + k * 1.86; S.g('dark').box(at(Hm, x, 2.8, 4.05), 1.7, 3.5, 0.06); if (lv) for (let j = 0; j < 12; j++) S.g('cedar').box(at(Hm, x, 1.2 + j * 0.28, 4.1), 1.6, 0.03, 0.03); }
   S.g('cedar').cbox(at(Hm, 0, 5.55, 0), 12.6, 0.4, 9.6, 0.04);
+  if (lv) { const xs = [-5.6, -3.73, -1.87, 0, 1.87, 3.73, 5.6]; kumimono(S, Hm, xs, 4.8, 5.75, 'cedar', 12.8); kumimono(S, at(Hm, 0, 0, 0, 0, Math.PI, 0), xs, 4.8, 5.75, 'cedar', 12.8); for (const sz of [-4.2, 0, 4.2]) { kibana(S, at(Hm, 0, 0, 0), -6.3, 5.55, sz, -1, 'cedar'); kibana(S, at(Hm, 0, 0, 0), 6.3, 5.55, sz, 1, 'cedar'); } }
   if (lv) roofCurved(S, Hm, 15.5, 13.5, 6.0, 4.8, st); else S.g('roofslab').box(at(Hm, 0, 8.2, 0), 15.5, 4.8, 13.5);
   carvedBoard(S, at(Hm, 0, 5.2, 4.35), '本堂', { size: 0.26, wood: 'blackLacquer', ink: 'gold', frame: 'gold' });
+  if (lv) { // 賽銭箱 at the foot of the steps, 鰐口 gong under the eave with its striking rope
+    S.g('cedar').cbox(at(Hm, 0, 0.45, 7.55), 1.6, 0.9, 0.7, 0.02); for (let k = 0; k < 8; k++) S.g('dark').cbox(at(Hm, 0, 0.92, 7.25 + k * 0.085, Math.PI / 4, 0, 0), 1.56, 0.04, 0.04, 0.004);
+    carvedBoard(S, at(Hm, 0, 0.55, 7.91), '奉納', { size: 0.12, wood: 'cedar', ink: 'gold', frame: null });
+    const gong = new THREE.LatheGeometry([[0, 0.08], [0.32, 0.06], [0.4, 0.02], [0.42, -0.02], [0.3, -0.06], [0, -0.07]].map(([r, h]) => new THREE.Vector2(r, h)), 24); gong.rotateX(Math.PI / 2); S.g('brass').add(at(Hm, 0, 4.2, 4.85), gong); gong.dispose();
+    const G2 = new Sink(); const rp = []; for (let k = 0; k <= 8; k++) { const t = k / 8; rp.push(new THREE.Vector3(Math.sin(t * 9) * 0.02, -t * 2.7, t * 2.2)); } G2.g('redLacquer').tube(rp, 0.03, 8, false, 24); G2.g('white').tube(rp.map(q => q.clone().add(new THREE.Vector3(0.04, 0, 0))), 0.02, 8, false, 24);
+    const g2 = G2.build(); g2.position.copy(new THREE.Vector3(0, 4.05, 4.95).applyMatrix4(Hm)); g2.rotation.y = Math.PI / 2; g2.userData.swing = { a: 0, v: 0, axis: 'x' }; S.obj(g2); }
+  (S.acts || (S.acts = [])).push({ kind: 'saisen', mode: 'temple', pos: V(-209.6, y + 0.2, -76), yaw: Math.PI / 2, r: 2.0 });
   // incense burner (jokoro) in front of the hall
-  { const g = new THREE.LatheGeometry([[0.001, 0], [0.5, 0], [0.55, 0.1], [0.75, 0.5], [0.8, 0.75], [0.7, 0.8], [0.001, 0.8]].map(([a, b]) => new THREE.Vector2(a, b)), 20); S.g('brass').add(at(I(), -209, y + 0.5, -76), g); g.dispose();
-    for (let k = 0; k < 3; k++) { const a = k * 2.094; S.g('brass').cbox(at(I(), -209 + Math.cos(a) * 0.45, y + 0.25, -76 + Math.sin(a) * 0.45), 0.15, 0.5, 0.15, 0.03); }
-    for (const sx of [-0.55, 0.55]) S.g('brass').cyl(at(I(), -209 + sx, y + 2.0, -76), 0.05, 0.05, 1.8, 8);
-    if (lv) roofCurved(S, at(I(), -209, y, -76), 1.6, 1.6, 2.8, 0.5, st); }
+  { const g = new THREE.LatheGeometry([[0.001, 0], [0.5, 0], [0.55, 0.1], [0.75, 0.5], [0.8, 0.75], [0.7, 0.8], [0.001, 0.8]].map(([a, b]) => new THREE.Vector2(a, b)), 20); S.g('brass').add(at(I(), -206.5, y + 0.5, -76), g); g.dispose();
+    for (let k = 0; k < 3; k++) { const a = k * 2.094; S.g('brass').cbox(at(I(), -206.5 + Math.cos(a) * 0.45, y + 0.25, -76 + Math.sin(a) * 0.45), 0.15, 0.5, 0.15, 0.03); }
+    for (const sx of [-0.55, 0.55]) S.g('brass').cyl(at(I(), -206.5 + sx, y + 2.0, -76), 0.05, 0.05, 1.8, 8);
+    if (lv) roofCurved(S, at(I(), -206.5, y, -76), 1.6, 1.6, 2.8, 0.5, st); }
   // bell tower (shoro): stone platform, four splayed posts, roof; the bell itself and the striking log are separate so they can swing
   const B = at(I(), BELL.pos.x, y, BELL.pos.z);
   S.g('stone').cbox(at(B, 0, 0.5, 0), 4.6, 1.0, 4.6, 0.05);
@@ -161,8 +173,9 @@ function temple(S, lv) {
   if (!lv) return;
   // pines and gravel raked lines, a stone water basin
   for (let x = s.x0 + 2; x < s.x1 - 2; x += 1.2) S.g('gravel').box(at(I(), x, y + 0.005, -88), 0.04, 0.01, 8);
-  S.g('stone').cbox(at(I(), -196, y + 0.45, -63), 1.4, 0.9, 0.8, 0.08); S.g('water').box(at(I(), -196, y + 0.86, -63), 1.2, 0.02, 0.6);
-  for (const sx of [-0.4, 0.4]) S.g('bamboo').cyl(at(I(), -196 + sx, y + 1.05, -63.2, 0.3, 0, 0), 0.015, 0.015, 0.45, 6);
+  tsukubai(S, at(I(), -196, y, -63, 0, Math.PI, 0));
+  // terrace retaining walls: individual stones on the outer faces
+  { const yb = y - 2.4; stoneCourses(S, at(I(), s.x1, 0, s.z0 - 0.42, 0, Math.PI, 0), 0, s.x1 - s.x0, yb, y - 0.02, 0); stoneCourses(S, at(I(), s.x0, 0, s.z1 + 0.42), 0, s.x1 - s.x0, yb, y - 0.02, 0); stoneCourses(S, at(I(), s.x1 + 0.42, 0, s.z1, 0, Math.PI / 2, 0), 0, s.z1 - s.z0, yb, y - 0.02, 0); stoneCourses(S, at(I(), s.x0 - 0.42, 0, s.z0, 0, -Math.PI / 2, 0), 0, s.z1 - s.z0, yb, y - 0.02, 0); }
 }
 
 // tram: rails in the middle of the riverside street, a low island platform with a shelter and a station sign
@@ -234,13 +247,14 @@ export function westGround(foot = []) {
   }
   g.computeVertexNormals(); S.g('lawn').add(I(), g); g.dispose();
   // background houses on the free land of the west bank and around the slope (simple masses with tiled roofs)
-  const sl = ST('SL'), tm = ST('TM');
+  const sl = ST('SL'), tm = ST('TM'); S.masses = [];
   const reserved = [...foot.map(f => ({ x0: f.x0 - 1, x1: f.x1 + 1, z0: f.z0 - 1, z1: f.z1 + 1 })), { x0: -146.8, x1: -60, z0: -130, z1: 80 }, { x0: tm.x0 - 3, x1: tm.x1 + 3, z0: tm.z0 - 3, z1: tm.z1 + 3 }, { x0: -236, x1: -226, z0: -104, z1: -48 }];
   const hit = r => reserved.some(q => r.x0 < q.x1 && r.x1 > q.x0 && r.z0 < q.z1 && r.z1 > q.z0) || [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1], [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]].some(([x, z]) => sl.near(x, z)[0] < sl.pw / 2 + 2);
   for (let z = -122; z < 66; z += 10.5) for (let x = -238; x < -150;) {
     const w = rr(5, 9), d = rr(8, 10), r = { x0: x, x1: x + w, z0: z, z1: z + d };
     if (!hit(r)) {
       const cxm = x + w / 2, czm = z + d / 2; let y = 1e9; for (const [a, b] of [[x, z], [x + w, z], [x, z + d], [x + w, z + d]]) { const i = Math.round((a - x0) / (x1 - x0) * nx) + Math.round((b - z0) / (z1 - z0) * nz) * (nx + 1); y = Math.min(y, pa.getY(Math.max(0, Math.min(pa.count - 1, i)))); }
+      S.masses.push({ x0: cxm - Math.max(w, d) / 2, x1: cxm + Math.max(w, d) / 2, z0: czm - Math.max(w, d) / 2, z1: czm + Math.max(w, d) / 2 });
       const top = rr(4.4, 6.4), rise = d / 2 * 0.45, ry = chance(0.5) ? 0 : Math.PI / 2, M = at(I(), cxm, 0, czm, 0, ry, 0), ww = ry ? d : w, dd = ry ? w : d;
       S.g(pick(['plaster', 'plaster', 'cedar', 'stucco'])).box(at(M, 0, y + top / 2 - 0.3, 0), ww - 0.1, top + 0.6, dd - 0.2);
       const a = Math.atan2(rise, dd / 2 + 0.6), len = Math.hypot(rise, dd / 2 + 0.6);

@@ -60,14 +60,16 @@ export function updateVehicles(dt, cam) {
   for (const V of VEH) {
     if (V.wait > 0) { V.wait -= dt; V.g.visible = false; continue; }
     const L = V.len || (V.len = V.route.reduce((s, q, i) => i ? s + q.distanceTo(V.route[i - 1]) : 0, 0));
-    const near = V.g.position.distanceTo(cam), slow = near < 4 ? 0.35 : near < 8 ? 0.7 : 1;
+    const near = V.g.position.distanceTo(cam); let slow = near < 4 ? 0.35 : near < 8 ? 0.7 : 1;
+    { const f = V.fwd || new THREE.Vector3(0, 0, 1), dx = cam.x - V.g.position.x, dz = cam.z - V.g.position.z, ahead = dx * f.x + dz * f.z, side = Math.abs(dx * f.z - dz * f.x); if (ahead > 0 && ahead < 3.2 && side < 1.1) slow = 0; } // you're in the way: stop and wait
     V.t += dt * V.speed * slow / L * V.dir;
     if (V.t >= 1 || V.t <= 0) { V.t = Math.max(0, Math.min(1, V.t)); V.dir *= -1; V.wait = 6 + Math.random() * 14; }
     let d = V.t * L, a = V.route[0], b = V.route[1];
     for (let i = 1; i < V.route.length; i++) { const sl = V.route[i].distanceTo(V.route[i - 1]); if (d <= sl || i === V.route.length - 1) { a = V.route[i - 1]; b = V.route[i]; d = Math.min(1, d / sl); break; } d -= sl; }
     const x = a.x + (b.x - a.x) * d, z = a.z + (b.z - a.z) * d; V.g.position.set(x, V.H(x, z), z);
     V.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + (V.dir < 0 ? Math.PI : 0);
-    V.g.visible = near < 80; if (!V.g.visible) continue;
+    { const L2 = Math.hypot(b.x - a.x, b.z - a.z) || 1; V.fwd = new THREE.Vector3((b.x - a.x) / L2 * V.dir, 0, (b.z - a.z) / L2 * V.dir); }
+    V.g.visible = near < 50; if (!V.g.visible) continue;
     for (const P of V.riders) P.mixer.update(dt);
     V.spin = (V.spin || 0) + dt * V.speed * slow; // wheels: rotate spoke meshes would need separate objects; the spokes are thin enough to read as spinning blur
   }

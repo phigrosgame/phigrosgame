@@ -8,11 +8,11 @@ let R, scene, pm, base = {}, envCache = {}, fogCol = new THREE.Color();
 
 // a painted equirect sky: vertical gradient, a sun or moon, soft clouds, stars at night
 function paint(kind) {
-  const W = 1024, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
+  const W = 2048, Hh = 1024, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
   const P = {
-    morning: { top: '#7fa6d6', mid: '#cfdcec', hor: '#f6d7c4', ground: '#8a8f86', sun: [0.27, 0.43, '#fff1d6', 60], cloud: 'rgba(255,236,224,0.55)' },
-    dusk: { top: '#3b3f72', mid: '#c26f62', hor: '#ffb066', ground: '#4a3c39', sun: [0.77, 0.47, '#ffd08a', 70], cloud: 'rgba(255,170,130,0.5)' },
-    night: { top: '#050914', mid: '#0d1a33', hor: '#22324f', ground: '#0b0e14', moon: [0.6, 0.22], cloud: 'rgba(90,110,150,0.18)' },
+    morning: { top: '#6f9bd2', mid: '#c4d6ec', hor: '#f6d7c4', ground: '#8a8f86', sun: [0.27, 0.43, '#fff1d6', 60], cloud: 'rgba(255,236,224,0.55)', cloudLit: 'rgba(255,246,236,0.85)', cloudSh: 'rgba(170,175,200,0.6)' },
+    dusk: { top: '#2f3b74', mid: '#b86a6e', hor: '#ffb066', ground: '#4a3c39', sun: [0.77, 0.47, '#ffd08a', 70], cloud: 'rgba(255,170,130,0.5)', cloudLit: 'rgba(255,190,120,0.9)', cloudSh: 'rgba(110,70,110,0.75)' },
+    night: { top: '#050914', mid: '#0d1a33', hor: '#22324f', ground: '#0b0e14', moon: [0.6, 0.22], cloud: 'rgba(90,110,150,0.18)', cloudLit: 'rgba(120,135,170,0.35)', cloudSh: 'rgba(20,28,45,0.5)' },
     nightLight: { top: '#46598a', mid: '#5a6c96', hor: '#7d7a86', ground: '#3a3530', moon: [0.6, 0.22], cloud: 'rgba(150,165,200,0.3)' },
     rain: { top: '#8d969f', mid: '#a9b0b7', hor: '#bcc2c7', ground: '#5f6466', cloud: 'rgba(150,156,162,0.7)' },
     snow: { top: '#a9b4c0', mid: '#cfd6dd', hor: '#e3e7ea', ground: '#d8dde2', cloud: 'rgba(225,230,236,0.6)' },
@@ -21,9 +21,18 @@ function paint(kind) {
   g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
   let s = 77; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   if (kind === 'night') { for (let k = 0; k < 900; k++) { const y = r() * Hh * 0.47; g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.75 * (1 - y / Hh * 1.6)})`; const z = r() < 0.06 ? 1.6 : 0.8; g.fillRect(r() * W, y, z, z); } }
-  for (let k = 0; k < 26; k++) { const x = r() * W, y = Hh * (0.16 + r() * 0.3), w = 60 + r() * 160; const cg = g.createRadialGradient(x, y, 2, x, y, w); cg.addColorStop(0, P.cloud); cg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = cg; g.beginPath(); g.ellipse(x, y, w, w * 0.32, 0, 0, Math.PI * 2); g.fill(); }
-  if (P.sun) { const [u, v, col, rad] = P.sun; const x = u * W, y = v * Hh, sg = g.createRadialGradient(x, y, 2, x, y, rad * 2.5); sg.addColorStop(0, col); sg.addColorStop(0.15, col); sg.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = sg; g.beginPath(); g.arc(x, y, rad * 2.5, 0, Math.PI * 2); g.fill(); }
-  if (P.moon) { const x = P.moon[0] * W, y = P.moon[1] * Hh; const mg = g.createRadialGradient(x, y, 1, x, y, 40); mg.addColorStop(0, '#fffbe8'); mg.addColorStop(0.25, '#f2ecd2'); mg.addColorStop(0.3, 'rgba(180,190,220,0.25)'); mg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mg; g.beginPath(); g.arc(x, y, 40, 0, Math.PI * 2); g.fill(); }
+  // cumulus clouds: each one a cluster of puffs, shaded underside, lit top (toward the sun), smaller and flatter near the horizon
+  const lit = P.cloudLit || P.cloud, sh = P.cloudSh || P.cloud, sunU = P.sun ? P.sun[0] : 0.5;
+  for (let k = 0; k < (kind === 'night' ? 14 : 34); k++) {
+    const cy = Hh * (0.1 + Math.pow(r(), 0.7) * 0.37), near = 1 - (cy / Hh - 0.1) / 0.37, cx = r() * W, cw = (40 + r() * 120) * (0.45 + near * 0.9), chh = cw * (0.28 + near * 0.18);
+    const np = 7 + Math.floor(r() * 10), puffs = [];
+    for (let q = 0; q < np; q++) { const px = cx + (r() - 0.5) * cw * 1.6, py = cy - Math.abs(r() - 0.3) * chh * 1.2, pr = chh * (0.35 + r() * 0.45) * (1 - Math.abs(px - cx) / (cw * 1.1)); if (pr > 2) puffs.push([px, py, pr]); }
+    const towardSun = Math.sign(((sunU * W - cx) + W * 1.5) % W - W / 2) || 1;
+    for (const [px, py, pr] of puffs) { const gr2 = g.createRadialGradient(px, py + pr * 0.25, pr * 0.1, px, py, pr); gr2.addColorStop(0, sh); gr2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr2; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill(); }
+    for (const [px, py, pr] of puffs) { const ox = px + towardSun * pr * 0.2, oy = py - pr * 0.3; const gr3 = g.createRadialGradient(ox, oy, pr * 0.05, ox, oy, pr * 0.75); gr3.addColorStop(0, lit); gr3.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr3; g.beginPath(); g.arc(ox, oy, pr * 0.75, 0, Math.PI * 2); g.fill(); }
+  }
+  if (P.sun) { const [u, v, col, rad] = P.sun; const x = u * W, y = v * Hh, sg = g.createRadialGradient(x, y, 2, x, y, rad * 5); sg.addColorStop(0, col); sg.addColorStop(0.15, col); sg.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = sg; g.beginPath(); g.arc(x, y, rad * 5, 0, Math.PI * 2); g.fill(); }
+  if (P.moon) { const x = P.moon[0] * W, y = P.moon[1] * Hh; const mg = g.createRadialGradient(x, y, 1, x, y, 80); mg.addColorStop(0, '#fffbe8'); mg.addColorStop(0.25, '#f2ecd2'); mg.addColorStop(0.3, 'rgba(180,190,220,0.25)'); mg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mg; g.beginPath(); g.arc(x, y, 80, 0, Math.PI * 2); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function env(kind) { if (!envCache[kind]) { const t = paint(kind); envCache[kind] = { bg: t, env: pm.fromEquirectangular(kind === 'night' ? paint('nightLight') : t).texture }; } return envCache[kind]; }
@@ -37,6 +46,7 @@ export function initSky(renderer, sc) {
 export function setBaseBg(t) { base.bg = t; }
 // glowing materials: lanterns, paper windows, neon tubes, light boxes (anything with an emissive colour)
 let glowMats = null;
+export function addGlow(m) { const L = glowList(); if (!L.some(e => e[0] === m)) L.push([m, m.emissiveIntensity]); }
 function glowList() { if (glowMats) return glowMats; glowMats = []; for (const m of Object.values(MAT)) if (m && m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05) glowMats.push([m, m.emissiveIntensity]); return glowMats; }
 
 export function applySky(backdrop) {
@@ -45,12 +55,14 @@ export function applySky(backdrop) {
   let kind = T === 'noon' ? null : T;
   if (wet && T !== 'night') kind = 'rain'; if (SKY.weather === 'snow' && T !== 'night') kind = 'snow';
   if (kind) { const e = env(kind); scene.environment = e.env; scene.background = e.bg; } else { scene.environment = base.env; scene.background = base.bg; }
-  scene.environmentIntensity = { noon: 1.0, morning: 0.85, dusk: 0.7, night: 0.55 }[T] * (wet ? 0.8 : 1);
+  const sun = window.__sun, overcast = wet || SKY.weather === 'snow';
+  if (sun) { sun.intensity = overcast ? 0.25 : { noon: 2.2, morning: 1.4, dusk: 1.0, night: 0 }[T]; sun.color.set({ noon: 0xfff0d8, morning: 0xffe2c8, dusk: 0xffa070, night: 0x000000 }[T]); }
+  scene.environmentIntensity = { noon: 1.0, morning: 0.85, dusk: 0.7, night: 0.55 }[T] * (wet ? 0.8 : 1) * (sun ? 0.78 : 1);
   scene.backgroundIntensity = T === 'night' ? 1.0 : 1.0;
   const fog = { noon: base.fog, morning: new THREE.Color(0xe8d8cc), dusk: new THREE.Color(0xb7847a), night: new THREE.Color(0x0c1424) }[T].clone();
   if (wet) fog.lerp(new THREE.Color(T === 'night' ? 0x101418 : 0xa6adb3), 0.7); if (SKY.weather === 'snow') fog.lerp(new THREE.Color(T === 'night' ? 0x1a2230 : 0xdfe4e8), 0.7);
   scene.fog.color.copy(fog); scene.fog.near = wet || SKY.weather === 'snow' ? 40 : base.near; scene.fog.far = wet || SKY.weather === 'snow' ? 230 : base.far;
-  R.toneMappingExposure = { noon: 1.0, morning: 1.0, dusk: 1.05, night: 1.15 }[T];
+  R.toneMappingExposure = { noon: 1.08, morning: 1.05, dusk: 1.08, night: 1.15 }[T];
   const gk = { noon: 1, morning: 1, dusk: 1.8, night: 2.4 }[T]; for (const [m, i] of glowList()) m.emissiveIntensity = i * gk;
   // wet streets are darker, snow whitens roofs and the ground, seasons tint the leaves
   const tint = (k, c) => { if (MAT[k] && base.cols[k]) MAT[k].color.copy(base.cols[k]).multiply(c); };

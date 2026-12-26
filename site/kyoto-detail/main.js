@@ -1,28 +1,46 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { MAT, Sink, customMat, makeMaterials, streamHiTextures, texCount, disposeGroup, ITYPE } from './core.js';
+import { MAT, Sink, customMat, makeMaterials, streamHiTextures, texCount, disposeGroup, ITYPE, at, setSeed as setSeedG } from './core.js';
+import { ramenBowl } from './goods.js';
 import { makePlots, plotFootprint, H, walkable, TOP, ZONES, STREETS } from './plan.js';
 import { shopZones, makeRoomMaterial, makeSteamMaterial, steamTime } from './interiors.js';
-import { planPoles } from './clutter.js';
+import { planPoles, POLES, PLACE } from './clutter.js';
 import { makeWearMaterials } from './wear.js';
 import { makePlantMaterials, plantChunks } from './plants.js';
-import { loadPeople, makePerson, disposePerson, hasPeople } from './people.js';
+import { loadPeople, makePerson, disposePerson, hasPeople, setUmbrella } from './people.js';
 import { loadGlyphs } from './signs.js';
 import { initHouseParts, styleFor, buildHouse, entranceOf } from './house.js';
 import { initWorldParts, pavingChunks, canalChunks, specialChunks, groundAndTown } from './world.js';
-import { westChunks, westGround, makeTram, updateTram, BELL } from './west.js';
+import { westChunks, westGround, makeTram, updateTram, BELL, RIVER_WATER } from './west.js';
 import { makeBackdrop } from './backdrop.js';
+import { bake, patchScene, patchBake, SUN, setIndoorLight, setSkyFill } from './bake.js';
 import { SKY, initSky, applySky, updateSky, isOpen, initFireworks, setFestival, setBaseBg } from './sky.js';
 import { makeFestival } from './festival.js';
 import { plaqueMat } from './house.js';
 import { roleOf } from './rooms.js';
 import { unlockAudio, sfx as sfx0, setAmbience } from './audio.js';
-import { loadAnimals, addDog, addCat, addFlock, updateAnimals, CATS } from './animals.js';
-import { addVehicle, updateVehicles } from './vehicles.js';
-import { initGuide, updateGuide, foundCat, setCatCount, PHOTO, togglePhoto } from './guide.js';
+import { loadAnimals, addDog, addCat, addFlock, updateAnimals, CATS, ANIMALS } from './animals.js';
+import { addVehicle, updateVehicles, VEH } from './vehicles.js';
+import { initGuide, updateGuide, foundCat, setCatCount, PHOTO, togglePhoto, collect, notePhoto, openZukanUI, closeZukanUI } from './guide.js';
+import { addPhoto } from './detail.js';
+import { makeDecals, setDecalWeather } from './decals.js';
+import { makeStreetDress, updateDress, DRESS_OBST } from './streetdress.js';
+import { makeNightLights, setNight } from './nightlights.js';
 window.sfx = (n, at) => sfx0(n, at, pos);
 addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
 
+// colour grade, done inside the tone mapping step of every material (no extra screen pass): dark areas get a
+// little cool blue instead of going black, bright areas warm up, colours a touch richer
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {', 'vec3 ACESFilmicToneMapping0( vec3 color ) {') + `
+vec3 ACESFilmicToneMapping( vec3 color ) {
+  vec3 c = ACESFilmicToneMapping0( color );
+  float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+  c += vec3( 0.006, 0.01, 0.024 ) * ( 1.0 - smoothstep( 0.0, 0.45, l ) );
+  c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
+  c *= mix( vec3( 1.0 ), vec3( 1.035, 1.0, 0.94 ), smoothstep( 0.45, 1.0, l ) );
+  c = mix( vec3( l ), c, 1.1 );
+  return clamp( c, 0.0, 1.0 );
+}`;
 const T0 = performance.now();
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -37,7 +55,7 @@ renderer.setPixelRatio(SHOT ? 1 : resLevels[resIdx]); renderer.setSize(innerWidt
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const FOG = new THREE.Color(0xc4d3e0); scene.fog = new THREE.Fog(FOG, 90, 420); scene.background = FOG.clone();
+const FOG = new THREE.Color(0xc4d3e0); scene.fog = new THREE.Fog(FOG, 45, 380); scene.background = FOG.clone();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 1500); camera.rotation.order = 'YXZ';
 
 function prog(f, t) { if (Q.has('timing')) console.log('PHASE ' + Math.round(performance.now() - T0) + ' ' + arguments[1]); $('bar').firstChild.style.width = (f * 100).toFixed(0) + '%'; $('lt').textContent = t; }
@@ -54,7 +72,7 @@ function registerChunks() {
     const door = p.S.clone().lerp(p.E, 0.5).addScaledVector(p.n, 0.8); door.y = Math.max(p.hS, p.hE) + 1.5;
     chunks.push({ id: 'house' + i, kind: 'house', center: mid, radius: Math.hypot(p.w, p.depth) / 2 + 2, build: lv => buildHouse(p, st, lv), plot: p, door, style: st });
   });
-  planPoles(plots);
+  planPoles(plots); adjustPoles();
   for (const c of [...pavingChunks(), ...canalChunks(), ...specialChunks(), ...plantChunks(), ...westChunks()]) chunks.push(c);
   for (const c of chunks) { c.level = -1; c.groups = [null, null]; c.tris = [0, 0]; }
 }
@@ -79,6 +97,11 @@ const coarseBatches = [];
 // fine versions: plain geometry goes into one growing BatchedMesh per material (one draw call per material
 // for the whole street); instanced parts and special objects stay as their own meshes per chunk
 const persons = new Set(); // everyone currently spawned (in fine chunks or on the street)
+const WALKERS = [], KIDS = [];
+const OBST = [], placeFix = { walkerDropped: 0, polesMoved: 0 };
+// cats sit by walls and steps, out of the walkers' lanes
+const CAT_SPOTS = [[-38.3, -6.4, 1.2], [13.5, 29.6, 2.6], [64.5, -75.6, -1.5], [-187.5, -79.6, 1.6], [-99.3, 7.5, -1.4], [27.5, 61, 0.5], [-21, -62.5, 2.2], [-142.5, 30.5, 1.0], [48.5, -126, 3.0]];
+const FIXED_PROPS = [[5, 55.2, 0.6, '長椅'], [12, 55.2, 0.6, '長椅'], [19, 55.2, 0.6, '長椅'], [26, 55.2, 0.6, '長椅'], [31.4, 63.5, 0.7, '販賣機'], [31.4, 64.5, 0.7, '販賣機'], [19.4, 18.2, 0.7, '販賣機'], [19.4, 19.2, 0.7, '販賣機'], [19.4, 20.2, 0.7, '販賣機'], [3.6, 16.6, 0.3, '郵筒'], [46, -107.4, 0.7, '販賣機'], [46, -106.4, 0.7, '販賣機'], [-38.9, -9.7, 0.5, '籤箱'], [-46.2, -10.0, 0.4, '綁籤架'], [-196, -63, 1.0, '蹲踞'], [-210.45, -76, 0.9, '賽錢箱'], [-206.5, -76, 0.85, '香爐']].map(([x, z, r, what]) => ({ x, z, r, what, ok: true }));
 const pools = {}; const NOPOOL = new Set(Q.has('plaindecal') ? ['shade', 'grime'] : []);
 function poolMat(k) { return (k.startsWith('#') ? Sink.prototype.customMat[k] : MAT[k]) || MAT.dark; }
 function poolAdd(k, g) {
@@ -211,25 +234,129 @@ const bob = { ph: 0, a: 0, x: 0, z: 0 }; let seat = null, actNear = null;
 const actBtn = document.createElement('button'); actBtn.id = 'bAct'; document.body.appendChild(actBtn);
 const ticketCard = document.createElement('div'); ticketCard.id = 'ticket'; document.body.appendChild(ticketCard);
 function sitOn(a) { seat = { a, cam: new THREE.Vector3(a.pos.x, a.pos.y + (a.eye || 0.82), a.pos.z), back: pos.clone() }; yaw = a.yaw; pitch = -0.12; }
-function standUp() { if (!seat) return; pos.copy(seat.back); pos.y = H(pos.x, pos.z) + 1.6; seat = null; }
-const ACT_LABEL = { seat: '坐下', ticket: '買餐券', bell: '敲鐘', door: '拉門' };
+function standUp() { if (!seat) return; pos.copy(seat.back); pos.y = H(pos.x, pos.z) + 1.6; seat = null; clearMeal(); }
+const ACT_LABEL = { seat: '坐下', ticket: '買餐券', bell: '敲鐘', door: '拉門', buy: '買和菓子', omikuji: '抽籤', saisen: '參拜', lantern: '放水燈' };
 function useAct(a) {
   if (!a) return;
-  if (seat) { standUp(); return; }
-  if (a.kind === 'seat') sitOn(a);
+  if (seat) { if (MEAL.state === 'served') { eatMeal(); return; } standUp(); return; }
+  if (a.kind === 'seat') { sitOn(a); if (a.serve) orderMeal(a); }
+  else if (a.kind === 'buy') buySweet();
+  else if (a.kind === 'omikuji') drawOmikuji();
+  else if (a.kind === 'saisen') pray(a);
+  else if (a.kind === 'lantern') floatLantern(a);
   else if (a.kind === 'ticket') { const m = ['醤油らーめん ¥850', '味噌らーめん ¥900', '塩らーめん ¥850', 'とんこつ ¥950'][Math.floor(Math.random() * 4)]; ticketCard.innerHTML = `<small>食券</small><b>${m}</b><small>麺処 灯</small>`; ticketCard.style.display = 'block'; clearTimeout(useAct.t); useAct.t = setTimeout(() => ticketCard.style.display = 'none', 2600); window.sfx('ticket'); }
   else if (a.kind === 'bell') { if (BELL.t === undefined || BELL.t > 2.5) { BELL.t = 0; BELL.rung = false; } }
   else if (a.kind === 'door') { a.d.userData.door.manual = a.d.userData.door.s > 0.5 ? 0 : 1; a.d.userData.door.hold = 6; }
 }
+
+// ---------- ramen: sit at an empty place, the cook brings a bowl, eat it ----------
+const MEAL = { state: 'none', g: null, t: 0, bites: 0 };
+function toast(html, ms = 2600) { ticketCard.innerHTML = html; ticketCard.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => ticketCard.style.display = 'none', ms); }
+function orderMeal(a) {
+  clearMeal(); MEAL.state = 'waiting'; MEAL.t = 0; MEAL.a = a; MEAL.bites = 0;
+  toast('<small>麺処 灯</small><b>はい、少々お待ちください</b><small>坐著等一下，師傅馬上端來</small>', 2200);
+}
+function makeBowl(full) {
+  const S = new Sink(); setSeedG(Math.floor(Math.random() * 1e6)); if (full) ramenBowl(S, new THREE.Matrix4(), 0, 0, 0, Math.PI); else { emptyBowl(S); }
+  const g = S.build(); if (full) { const st = new Sink(); steamQuad(st); g.add(st.build()); } return g;
+}
+function emptyBowl(S) { const lg = new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.043, 0.012], [0.07, 0.03], [0.11, 0.07], [0.125, 0.09], [0.12, 0.094], [0.105, 0.072], [0.06, 0.03], [0, 0.026]].map(([r, y]) => new THREE.Vector2(r, y)), 24); S.g('blackLacquer').add(new THREE.Matrix4(), lg); lg.dispose(); S.g('broth').cyl(at(new THREE.Matrix4(), 0, 0.03, 0), 0.05, 0.05, 0.002, 16); }
+function steamQuad(S) { const g = S.g('#steam'); for (let k = 0; k < 3; k++) { const pg = new THREE.PlaneGeometry(0.2, 0.35); pg.translate(0, 0.27, 0); pg.rotateY(k * Math.PI / 3); g.add(new THREE.Matrix4(), pg); pg.dispose(); } }
+function updateMeal(dt) {
+  if (MEAL.state === 'none') return; MEAL.t += dt;
+  if (MEAL.state === 'waiting' && MEAL.t > 3) { MEAL.g = makeBowl(true); scene.add(MEAL.g); MEAL.state = 'sliding'; MEAL.t = 0; window.sfx('door'); toast('<small>麺処 灯</small><b>お待たせしました！</b><small>按「吃麵」開動</small>', 2400); }
+  if (MEAL.state === 'sliding' && MEAL.g) { const e = Math.min(1, MEAL.t / 0.9), k = 1 - Math.pow(1 - e, 3); MEAL.g.position.lerpVectors(MEAL.a.from, MEAL.a.serve, k); MEAL.g.rotation.y = MEAL.a.yaw; if (e >= 1) MEAL.state = 'served'; }
+}
+function eatMeal() {
+  MEAL.bites++; window.sfx('flap');
+  if (MEAL.bites < 3) { toast(`<small>ずるずる…</small><b>${['好燙！', '湯頭好濃', '再一口'][MEAL.bites - 1]}</b>`, 1500); return; }
+  const p = MEAL.g.position.clone(), r = MEAL.g.rotation.y; scene.remove(MEAL.g); disposeGroup(MEAL.g); MEAL.g = makeBowl(false); MEAL.g.position.copy(p); MEAL.g.rotation.y = r; scene.add(MEAL.g);
+  MEAL.state = 'done'; toast('<small>麺処 灯</small><b>ごちそうさまでした</b><small>已記在圖鑑</small>', 2600); collect('food', '拉麵（麺処 灯）');
+}
+function clearMeal() { if (MEAL.g) { scene.remove(MEAL.g); disposeGroup(MEAL.g); MEAL.g = null; } MEAL.state = 'none'; }
+// ---------- wagashi: pick a sweet at the case ----------
+const SWEETS = [['桜餅', 250, '春の香り'], ['みたらし団子', 180, '甘辛いたれ'], ['水羊羹', 300, '冷やしてどうぞ'], ['柏餅', 220, '端午の節句'], ['栗きんとん', 350, '秋の味'], ['わらび餅', 280, 'きな粉たっぷり'], ['どら焼き', 200, '粒あん'], ['練り切り', 400, '季節の花']];
+function buySweet() { const [n, p, d] = SWEETS[Math.floor(Math.random() * SWEETS.length)]; window.sfx('ticket'); toast(`<small>京菓子 小春堂</small><b>${n}　¥${p}</b><small>${d}・ありがとうございます</small>`, 3000); collect('food', n + '（小春堂）'); }
+
+// ---------- shrine and temple: offering box, bell or gong, claps, おみくじ ----------
+function swingNear(p, kick) { let best = null, bd = 6; scene.traverse(o => { if (o.userData.swing) { const d = o.getWorldPosition(_dp).distanceTo(p); if (d < bd) { bd = d; best = o; } } }); if (best) best.userData.swing.v += kick; }
+function updateSwings(dt) { if (!SWINGS.length || Math.random() < 0.02) { SWINGS.length = 0; scene.traverse(o => { if (o.userData.swing) SWINGS.push(o); }); } for (const o of SWINGS) { const w = o.userData.swing; w.v += (-w.a * 9 - w.v * 1.2) * dt; w.a += w.v * dt; o.rotation[w.axis] = (w.axis === 'x' ? 0 : 0) + w.a; } }
+const SWINGS = [];
+function pray(a) {
+  window.sfx('coin'); collect('place', a.mode === 'shrine' ? '小森神社 參拜' : '清水山 本堂 參拜');
+  setTimeout(() => { swingNear(a.pos, a.mode === 'shrine' ? 2.2 : 1.6); window.sfx(a.mode === 'shrine' ? 'suzu' : 'gong'); }, 700);
+  if (a.mode === 'shrine') { setTimeout(() => window.sfx('clap'), 1400); toast('<small>小森神社</small><b>二禮・二拍手・一禮</b><small>投了香油錢，搖了鈴，拍手許願</small>', 4200); }
+  else toast('<small>清水山 本堂</small><b>合掌</b><small>投了香油錢，敲了鰐口，雙手合十</small>', 4200);
+  const p0 = pitch; let t = 0; const bow = () => { t += 0.05; pitch = p0 - Math.sin(Math.min(1, t / 1.6) * Math.PI) * 0.35; if (t < 1.6) setTimeout(bow, 50); else pitch = p0; }; setTimeout(bow, 2600); // a bow at the end
+}
+const FORTUNES = [['大吉', '願いごと、叶う', '心想事成，什麼都順。'], ['中吉', '待ち人、来る', '等的人會來。'], ['小吉', '失せ物、近くにあり', '找不到的東西就在附近。'], ['吉', '旅行、良し', '出門旅行很順。'], ['末吉', '商い、焦らず', '做事別急，慢慢會好。'], ['凶', '結んで帰ろう', '綁在架子上，壞運留在神社。']];
+function drawOmikuji() {
+  window.sfx('shake'); const f = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+  setTimeout(() => { toast(`<small>小森神社　おみくじ</small><b style="font-size:42px">${f[0]}</b><small>${f[1]}<br>${f[2]}</small>`, 5000); collect('omikuji', f[0]); }, 800);
+}
+// ---------- river at night: fireflies over the water, paper lanterns you can float ----------
+let flies = null; const LANTS = [];
+function initFlies() {
+  const N = 420, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3), ph = new Float32Array(N);
+  for (let i = 0; i < N; i++) { p[i * 3] = -136 + Math.random() * 34; p[i * 3 + 2] = -100 + Math.random() * 155; p[i * 3 + 1] = (p[i * 3] < -104 ? RIVER_WATER(p[i * 3 + 2]) : H(p[i * 3], p[i * 3 + 2])) + 0.2; ph[i] = Math.random() * 100; }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('ph', new THREE.BufferAttribute(ph, 1));
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(230,255,150,1)'); gr.addColorStop(0.3, 'rgba(180,255,80,0.6)'); gr.addColorStop(1, 'rgba(120,255,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  const m = new THREE.PointsMaterial({ size: 0.8, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xeaff9a });
+  m.onBeforeCompile = sh => { sh.uniforms.ft = flyT; sh.vertexShader = 'attribute float ph; uniform float ft; varying float vb;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.x += sin(ft*0.4+ph)*1.2; transformed.z += cos(ft*0.33+ph*1.3)*1.2; transformed.y += 0.6 + sin(ft*0.7+ph*2.0)*0.5; vb = ' + (Q.has('flydbg') ? '1.0;' : '0.25 + 0.75 * smoothstep(0.2, 1.0, sin(ft*1.7+ph*3.1));') + ''); sh.fragmentShader = 'varying float vb;\n' + sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.a *= vb; gl_FragColor.rgb *= vb;\n#include <premultiplied_alpha_fragment>'); };
+  flies = new THREE.Points(g, m); flies.frustumCulled = false; flies.userData.isBackdrop = true; scene.add(flies);
+}
+const flyT = { value: 0 };
+function updateRiverNight(dt, now) {
+  const night = SKY.time === 'night' && SKY.weather === 'sun' && SKY.season !== 'winter';
+  if (night && !flies) initFlies();
+  if (flies) { flies.visible = night && Math.abs(pos.x + 118) < 60; flyT.value = now / 1000; }
+  for (let i = LANTS.length - 1; i >= 0; i--) { const L = LANTS[i]; L.t += dt; L.g.position.z -= dt * 0.45; L.g.position.x += Math.sin(L.t * 0.5 + L.s) * dt * 0.15; L.g.position.y = L.y + Math.sin(L.t * 1.8 + L.s) * 0.02; L.g.rotation.y += dt * 0.1; if (L.g.position.z < -108 || L.t > 240) { scene.remove(L.g); disposeGroup(L.g); LANTS.splice(i, 1); } }
+}
+function floatLantern(a) {
+  const S = new Sink(); const M = new THREE.Matrix4();
+  S.g('cedar').cbox(at(M, 0, 0.02, 0), 0.32, 0.04, 0.32, 0.005); for (const [x, z] of [[-0.13, -0.13], [0.13, -0.13], [0.13, 0.13], [-0.13, 0.13]]) S.g('cedar').box(at(M, x, 0.2, z), 0.02, 0.32, 0.02);
+  for (let k = 0; k < 4; k++) S.g('paperGlow').box(at(M, 0, 0.2, 0, 0, k * Math.PI / 2, 0).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.125)), 0.25, 0.3, 0.004);
+  S.g('cedar').cbox(at(M, 0, 0.37, 0), 0.3, 0.02, 0.3, 0.004);
+  const g = S.build(); g.position.set(-106.5 - Math.random() * 2, RIVER_WATER(a.pos.z) + 0.01, a.pos.z + (Math.random() - 0.5)); scene.add(g);
+  LANTS.push({ g, t: 0, s: Math.random() * 6, y: g.position.y }); if (LANTS.length > 16) { const o = LANTS.shift(); scene.remove(o.g); disposeGroup(o.g); }
+  window.sfx('splash'); toast('<small>鴨川</small><b>放了一盞水燈</b><small>看它順著河水漂走</small>', 2600); collect('place', '鴨川 放水燈');
+}
+// ---------- 圖鑑: shops entered, places seen, animals met, food tried, fortunes drawn ----------
+const PLACES = [['鴨川橋', -118, -45, 5], ['五重塔', 48, -132, 7], ['小森神社', -42, -5, 5], ['清水山 山門', -191, -76, 5], ['清水山 本堂', -210, -76, 6], ['鐘樓', -202, -91.5, 5], ['市場', 17, 56, 7], ['公園池塘', -24, -72, 7], ['跳石過河', -119, 29, 5], ['鴨川口 電車站', -92, 34, 5], ['鴨川河床步道', -101, 0, 6], ['彎曲上坡路', -170, -60, 6], ['霓虹死巷', 70, -75, 6], ['廣場楓樹', 11, 24, 6], ['和菓子店 小春堂', -3.6, 28.2, 3], ['麺処 灯', 5.5, -28, 3]];
+let zT = 0;
+function updateZukan(dt) {
+  zT -= dt; if (zT > 0) return; zT = 0.5;
+  for (const [n, x, z, r] of PLACES) if (Math.hypot(pos.x - x, pos.z - z) < r) collect('place', n);
+  for (const c of chunks) if (c.level === 2 && c.style && c.style.shop && inFoot(pos.x, pos.z, 0.2) === c.plot) collect('shop', c.plot.kind === 'ramen' ? '麺処 灯' : c.plot.kind === 'wagashi' ? '京菓子 小春堂' : c.style.name);
+  for (const A of ANIMALS) if (A.obj.visible && A.obj.position.distanceTo(camera.position) < 3) collect('animal', A.kind === 'dog' ? '柴犬' : '街角的貓');
+}
+
+// ---------- third person: see yourself walk, change clothes (a kimono, a yukata-like casual, a suit...) ----------
+const OUTFITS = [['Casual_Male', '便服（男）'], ['Kimono_Female', '和服（女）'], ['Kimono_Male', '和服（男）'], ['Casual_Female', '便服（女）'], ['OldClassy_Female', '復古洋裝'], ['Suit_Male', '西裝']];
+const VIEW = { third: false, outfit: 1, av: null, last: new THREE.Vector3(), dist: 2.8 };
+function makeAvatar() { if (VIEW.av) { scene.remove(VIEW.av.obj); disposePerson(VIEW.av); VIEW.av = null; } if (!hasPeople()) return; VIEW.av = makePerson({ seed: 4242, char: OUTFITS[VIEW.outfit][0], clip: 'Idle_Loop', pos: pos.clone() }); if (VIEW.av) scene.add(VIEW.av.obj); }
+{ const bv = document.getElementById('bView'), bo = document.getElementById('bOutfit');
+  if (bv) bv.onclick = () => { VIEW.third = !VIEW.third; bv.textContent = VIEW.third ? '第三人稱' : '第一人稱'; bv.classList.toggle('on', VIEW.third); if (VIEW.third && !VIEW.av) makeAvatar(); if (VIEW.av) VIEW.av.obj.visible = VIEW.third; };
+  if (bo) bo.onclick = () => { VIEW.outfit = (VIEW.outfit + 1) % OUTFITS.length; makeAvatar(); if (!VIEW.third && bv) bv.onclick(); toast(`<small>換衣服</small><b>${OUTFITS[VIEW.outfit][1]}</b>`, 1800); }; }
+function updateThird(dt) {
+  const A = VIEW.av; if (!VIEW.third || !A || fly || seat || PHOTO.on) { if (A) A.obj.visible = VIEW.third && !fly && !seat && !PHOTO.on; return; }
+  A.obj.visible = true; const feet = pos.y - 1.6, sp = Math.hypot(pos.x - VIEW.last.x, pos.z - VIEW.last.z) / Math.max(dt, 1e-3); VIEW.last.copy(pos);
+  A.obj.position.set(pos.x, feet, pos.z); if (sp > 0.3) { const want = Math.atan2(-Math.sin(yaw), -Math.cos(yaw)); let d = want - A.obj.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); A.obj.rotation.y += d * Math.min(1, dt * 8); }
+  A.setPose(sp > 0.3 ? 'Walk_Loop' : 'Idle_Loop'); A.mixer.update(dt);
+  // camera behind and a little above; pull in so it never ends up inside a house
+  const bx = Math.sin(yaw), bz = Math.cos(yaw); let d = 2.8; for (let t = 0.5; t <= 2.8; t += 0.25) if (inFoot(pos.x + bx * t, pos.z + bz * t, -0.15)) { d = Math.max(0.6, t - 0.3); break; }
+  VIEW.dist += (d - VIEW.dist) * Math.min(1, dt * 6);
+  camera.position.set(pos.x + bx * VIEW.dist, pos.y + 0.35, pos.z + bz * VIEW.dist); camera.rotation.set(pitch - 0.12, yaw, 0);
+}
 function updateActs() {
-  if (seat) { actBtn.textContent = '站起來'; actBtn.style.display = 'block'; actNear = seat.a; return; }
+  if (seat) { actBtn.textContent = MEAL.state === 'served' ? '吃麵（E）' : '站起來'; actBtn.style.display = 'block'; actNear = seat.a; return; }
   let best = null, bd = 2.0;
   _fw.set(-Math.sin(yaw), 0, -Math.cos(yaw));
   for (const c of chunks) { if (!c.acts) continue; for (const a of c.acts) { const dx = a.pos.x - pos.x, dz = a.pos.z - pos.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(a.pos.y - pos.y) < 2 && (dx * _fw.x + dz * _fw.z) > -0.3 * d) { bd = d; best = a; } } }
   for (const a of WORLD_ACTS) { const dx = a.pos.x - pos.x, dz = a.pos.z - pos.z, d = Math.hypot(dx, dz); if (d < (a.r || 2.0) && d < bd + 0.5) { bd = d; best = a; } }
   actNear = best; actBtn.style.display = best ? 'block' : 'none'; if (best) actBtn.textContent = ACT_LABEL[best.kind] + (best.kind === 'seat' && !Q.has('touch') ? '（E）' : '');
 }
-const WORLD_ACTS = []; const _fw = new THREE.Vector3();
+const WORLD_ACTS = [{ kind: 'lantern', pos: new THREE.Vector3(-103.4, 0, 6), yaw: Math.PI / 2, r: 2.2 }, { kind: 'lantern', pos: new THREE.Vector3(-103.4, 0, -60), yaw: Math.PI / 2, r: 2.2 }]; const _fw = new THREE.Vector3();
 actBtn.addEventListener('click', () => useAct(actNear)); addEventListener('keydown', e => { if (e.code === 'KeyE') useAct(actNear); });
 const _dp = new THREE.Vector3();
 // photo mode: hide the controls, zoom and tilt the camera, a look filter, save the picture
@@ -237,7 +364,7 @@ const _dp = new THREE.Vector3();
   el('bPhoto').onclick = () => togglePhoto(true); el('phExit').onclick = () => { togglePhoto(false); PHOTO.fov = 62; PHOTO.roll = 0; cv.style.filter = ''; el('phFov').value = 62; el('phRoll').value = 0; el('phFilter').value = 'none'; };
   el('phFov').oninput = e => { PHOTO.fov = +e.target.value; }; el('phRoll').oninput = e => { PHOTO.roll = +e.target.value * Math.PI / 180; };
   el('phFilter').onchange = e => { cv.style.filter = e.target.value === 'none' ? '' : e.target.value; };
-  el('phShot').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.filter = cv.style.filter || 'none'; g.drawImage(cv, 0, 0); const a = document.createElement('a'); a.download = '京都街區_' + Date.now() + '.jpg'; a.href = c.toDataURL('image/jpeg', 0.92); a.click(); window.sfx && window.sfx('shutter'); };
+  el('phShot').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.filter = cv.style.filter || 'none'; g.drawImage(cv, 0, 0); const a = document.createElement('a'); a.download = '京都街區_' + Date.now() + '.jpg'; a.href = c.toDataURL('image/jpeg', 0.92); a.click(); window.sfx && window.sfx('shutter'); const t = document.createElement('canvas'); t.width = 320; t.height = Math.round(320 * c.height / c.width); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); addPhoto(t.toDataURL('image/jpeg', 0.7)); notePhoto(); };
 }
 // automatic quality: if the frame rate stays low, render at a lower resolution (and back up when there is room);
 // pressing the resolution button turns this off
@@ -254,27 +381,32 @@ document.getElementById('bSpeed').onclick = () => { speedIdx = (speedIdx + 1) % 
 // each stop: glide there (g: [x, z, yaw, pitch] or fly [x, y, z, yaw, pitch]), then walk the points w ([x, z]) at walking pace,
 // do something (talk, ticket, sit, bell), change the sky, look around for `hold` seconds, with a caption the whole time
 const TOUR = [
-  { cap: '街上的人都有臉，會走來走去、停下來看看', g: [0, 41, 0, 0.03], w: [[0, 41], [0, 30]] },
-  { cap: '點一下附近的人，他會轉過來跟你說話', g: [6.7, 56, 0.05, -0.02], act: 'talk', hold: 4 },
-  { cap: '市場的鴿子，走近牠們就飛走', g: [14, 46, 0, 0.0], w: [[14, 46], [14, 52]], hold: 2.5 },
-  { cap: '走到和菓子店門口，拉門會自己滑開', g: [-0.5, 29, Math.PI / 2, 0], w: [[-0.5, 29], [-1.6, 28.6], [-3.6, 28.2]], hold: 1.5 },
-  { cap: '拉麵店：先在售票機買餐券', g: [-0.5, -25, -1.2, 0], w: [[-0.5, -25], [1.2, -26.5], [4.6, -27.3]], look: 0.85, act: 'ticket', hold: 3 },
-  { cap: '找個空位坐下，碗裡有麵、叉燒、蛋和海苔', act: 'sit', hold: 5 },
-  { cap: '商店裡的東西照店名放：筷子、陶器、扇子、和服、酒…', hc: 3, hold: 3 },
-  { cap: '陶器店：茶碗、茶壺、花瓶', re: '京焼|骨董', hold: 3 },
-  { cap: '往西走：水道邊步道', g: [-20, 17.3, Math.PI / 2, 0.02], w: [[-20, 17.3], [-62, 17.3], [-80, 17.3]] },
-  { cap: '河邊電車街，路面電車會開過來、在小站停', g: [-91.5, 22, Math.PI, 0.02], w: [[-91.5, 22], [-90, 28]], look: Math.PI / 2 + 0.6, hold: 4 },
-  { cap: '走樓梯下到鴨川河床', g: [-94.5, 1.5, Math.PI / 2, -0.1], w: [[-94.5, 1.5], [-100.5, 1.5], [-100.5, 12], [-102.5, 22]] },
-  { cap: '踩跳石過河', g: [-103.6, 29.4, Math.PI / 2, -0.1], w: [[-103.6, 29.4], [-133, 29.4], [-141, 29.4], [-143, 24]] },
-  { cap: '鴨川橋：木欄杆、銅擬寶珠、路燈', g: [-96, -45, Math.PI / 2, 0.03], w: [[-96, -45], [-143, -45]] },
-  { cap: '彎曲的上坡路，兩邊都是房子', g: [-145, -45, Math.PI / 2, 0.06], path: 'SL' },
-  { cap: '山上的寺院：山門、本堂、香爐', g: [-189, -76, Math.PI / 2, 0.08], w: [[-189, -76], [-205, -76]], hold: 2 },
+  { cap: '屋簷下：腕木、出桁、木鼻，瓦當上有巴紋，屋脊兩端是鬼瓦和鳥衾', spot: 4, hold: 4 },
+  { cap: '店門口：欄間透雕、銅引手、暖簾上的家紋和青海波，招牌有雕框和銅角', spot: 1, hold: 4 },
+  { cap: '盆栽分品種（松、楓、朝顏、紫陽花、南天），店門口有插花，牆腳是燒杉板', g: [1.2, 33, Math.PI / 2 - 0.2, -0.25], w: [[1.2, 33], [1.2, 24]], hold: 2 },
+  { cap: '路人會停下來聊天，也有人牽著小孩、遛狗', g: [0, 40, 0, 0.03], w: [[0, 40], [0, 26]], hold: 2 },
+  { cap: '和菓子店：站到櫃子前，買一個和菓子', g: [-0.5, 29, Math.PI / 2, 0], w: [[-0.5, 29], [-1.6, 28.6], [-3.4, 28.3]], act: 'use', kind: 'buy', hold: 4 },
+  { cap: '拉麵店：先買餐券', g: [-0.5, -25, -1.2, 0], w: [[-0.5, -25], [1.2, -26.5], [4.6, -27.3]], look: 0.85, act: 'ticket', hold: 2.5 },
+  { cap: '坐到空位上，師傅把麵端過來', act: 'sit', hold: 5.5 },
+  { cap: '按「吃麵」：吃三口就吃完了', act: 'eat', hold: 5 },
+  { cap: '住家裡：神棚、床之間的掛軸、屏風、榻榻米布邊、唐紙拉門', home: true, hold: 4 },
+  { cap: '旅館：你用拍照模式拍的照片，會掛在這面牆上', inn: true, hold: 4 },
+  { cap: '小森神社：投香油錢、搖鈴、拍手', g: [-34, -5, Math.PI / 2, 0.02], w: [[-34, -5], [-40.6, -5]], act: 'use', kind: 'saisen', hold: 5.5 },
+  { cap: '抽一支籤，神殿旁的架子上綁滿了別人的籤', g: [-38.9, -7.7, 0, -0.4], act: 'use', kind: 'omikuji', hold: 5 },
+  { cap: '第三人稱：看得到自己，換上和服走一段', g: [0, 10, 0, 0.0], w: [[0, 10], [0, -6]], view: 1, hold: 2 },
+  { cap: '往西走：水道邊步道', g: [-20, 17.3, Math.PI / 2, 0.02], w: [[-20, 17.3], [-62, 17.3], [-80, 17.3]], view: 0 },
+  { cap: '鴨川河床：石牆一顆一顆，石板邊緣有磨損', g: [-94.5, 1.5, Math.PI / 2, -0.1], w: [[-94.5, 1.5], [-100.5, 1.5], [-100.5, 12], [-102.5, 22]] },
+  { cap: '鴨川橋，再走上彎曲的坡道', g: [-96, -45, Math.PI / 2, 0.03], w: [[-96, -45], [-143, -45]] },
+  { cap: '彎曲的上坡路，路邊有春日石燈籠', g: [-145, -45, Math.PI / 2, 0.06], path: 'SL' },
+  { cap: '寺院：山門和本堂的斗栱、蟇股，旁邊有蹲踞', g: [-189, -76, Math.PI / 2, 0.12], w: [[-189, -76], [-202.5, -76]], hold: 2.5 },
+  { cap: '本堂前參拜：投香油錢、敲鰐口、合掌', g: [-208.9, -76, Math.PI / 2, 0.12], act: 'use', kind: 'saisen', hold: 6 },
   { cap: '鐘樓：撞木拉回來，撞上大鐘', g: [-196.5, -88.5, 1.1, 0.18], act: 'bell', hold: 5 },
-  { cap: '可以切換早晨、黃昏、夜晚', sky: { time: 'dusk' }, g: [-112, -45, Math.PI / 2 + 0.3, 0.04], hold: 4 },
-  { cap: '夜晚：燈籠和窗戶亮起來，只剩吃的店和旅館還開著', sky: { time: 'night' }, g: [0, 30, 0, 0.03], w: [[0, 30], [0, 10]], hold: 1 },
+  { cap: '時間會自己流動：黃昏過了就入夜，店跟著關門開燈', sky: { flow: true, hour: 18.7, weather: 'sun' }, g: [0, 36, 0, 0.05], hold: 9 },
+  { cap: '夜裡的鴨川：螢火蟲，放一盞水燈', sky: { flow: false, time: 'night' }, g: [-100.5, 12, Math.PI / 2, -0.05], w: [[-100.5, 12], [-102.8, 6]], act: 'use', kind: 'lantern', hold: 7 },
   { cap: '祭典之夜：燈籠串、攤販、煙火', sky: { festival: true }, g: [0, 40, 0, 0.12], w: [[0, 40], [0, 22]], hold: 5 },
-  { cap: '下雨、下雪、四季也能換', sky: { festival: false, time: 'noon', weather: 'snow', season: 'winter' }, g: [6, 30, -0.8, 0.05], hold: 5 },
-  { cap: '整個街區：舊城、鴨川、西岸和寺院', sky: { weather: 'sun', season: 'autumn' }, fly: [-40, 70, 80, 0.55, -0.5], hold: 6 },
+  { cap: '下雨了：路人撐起傘', sky: { festival: false, time: 'noon', weather: 'rain' }, g: [0, 30, 0, 0.02], w: [[0, 30], [0, 18]], hold: 3 },
+  { cap: '圖鑑：去過的店、景點、遇到的動物、吃過的、抽到的籤', sky: { weather: 'sun' }, zukan: true, hold: 5 },
+  { cap: '整個街區：舊城、鴨川、西岸和寺院', fly: [-40, 70, 80, 0.55, -0.5], hold: 6 },
 ];
 let tour = null; const tourCap = document.createElement('div'); tourCap.id = 'tourCap'; document.body.appendChild(tourCap);
 function startTour() { if (fly) toggleFly(); standUp(); tour = { i: -1, phase: 'next' }; document.getElementById('bTour').textContent = '停止導覽'; hideHint(); }
@@ -283,6 +415,7 @@ document.getElementById('bTour').onclick = () => tour ? stopTour() : startTour()
 function tourPts(st) {
   if (st.path === 'SL') return STREETS.find(q => q.id === 'SL').poly.map(([x, z]) => [x, z]);
   if (st.hc !== undefined || st.re) { const list = chunks.filter(q => q.kind === 'house' && q.plot.kind !== 'ramen' && q.plot.kind !== 'wagashi'); const c = st.re ? list.find(q => q.style.shop && new RegExp(st.re).test(q.style.name) && !q.style.type.startsWith('modern')) : list[st.hc]; if (!c) return null; const e = entranceOf(c.plot, c.style), n = c.plot.n; return [[e.out.x, e.out.z], [e.door.x, e.door.z], [e.inside.x + n.x * 0.6, e.inside.z + n.z * 0.6]]; }
+  if (st.home || st.inn) { const list = chunks.filter(q => q.kind === 'house' && q.plot.kind !== 'ramen' && q.plot.kind !== 'wagashi' && !q.style.type.startsWith('modern') && q.plot.depth > 7.2 && Math.abs(q.plot.n.x) + Math.abs(q.plot.n.z) > 0.99); const c = list.filter(q => roleOf(q.plot, q.style) === (st.inn ? 'inn' : 'home')).sort((u, v) => u.door.distanceTo(pos) - v.door.distanceTo(pos))[0]; if (!c) return null; st._c = c; const e = entranceOf(c.plot, c.style), n = c.plot.n; return [[e.out.x, e.out.z], [e.door.x, e.door.z], [e.inside.x + n.x * 0.6, e.inside.z + n.z * 0.6]]; }
   return st.w || null;
 }
 function tourStep(dt) {
@@ -290,19 +423,21 @@ function tourStep(dt) {
   if (T.phase === 'next') {
     T.i++; if (T.i >= TOUR.length) { stopTour(); return; }
     const st = TOUR[T.i]; T.st = st; tourCap.textContent = st.cap; tourCap.style.display = 'block';
-    if (st.sky) { Object.assign(SKY, st.sky); applyAll(); }
-    if (seat) standUp();
+    if (st.sky) { Object.assign(SKY, st.sky); if (st.sky.flow) SKY.time = timeOfHour(SKY.hour); applyAll(); }
+    if (st.view !== undefined) { if (st.view && !VIEW.third) { VIEW.outfit = 1; makeAvatar(); VIEW.third = true; } else if (!st.view && VIEW.third) VIEW.third = false; const bv = document.getElementById('bView'); if (bv) { bv.textContent = VIEW.third ? '第三人稱' : '第一人稱'; bv.classList.toggle('on', VIEW.third); } }
+    if (st.zukan) openZukanUI(); else closeZukanUI();
+    if (seat && st.act !== 'eat') standUp(); T.eat = undefined;
     T.pts = tourPts(st);
     let p1, y1, q1;
     if (st.fly) { if (!fly) toggleFly(); p1 = new THREE.Vector3(st.fly[0], st.fly[1], st.fly[2]); y1 = st.fly[3]; q1 = st.fly[4]; }
-    else { if (fly) toggleFly(); const g = st.g || (T.pts ? [T.pts[0][0], T.pts[0][1], T.pts[1] ? Math.atan2(-(T.pts[1][0] - T.pts[0][0]), -(T.pts[1][1] - T.pts[0][1])) : yaw, 0.02] : null); if (g) { p1 = new THREE.Vector3(g[0], H(g[0], g[1]) + 1.6, g[1]); y1 = g[2]; q1 = g[3]; } }
+    else { if (fly) toggleFly(); const g = st.g || (st.spot !== undefined ? [spots[st.spot].p[0], spots[st.spot].p[2], spots[st.spot].yaw, spots[st.spot].pitch] : null) || (T.pts ? [T.pts[0][0], T.pts[0][1], T.pts[1] ? Math.atan2(-(T.pts[1][0] - T.pts[0][0]), -(T.pts[1][1] - T.pts[0][1])) : yaw, 0.02] : null); if (g) { p1 = new THREE.Vector3(g[0], H(g[0], g[1]) + 1.6, g[1]); y1 = g[2]; q1 = g[3]; } }
     T.glide = p1 ? { t: 0, p0: pos.clone(), p1, y0: yaw, y1, q0: pitch, q1, dur: Math.min(3.5, Math.max(1.2, pos.distanceTo(p1) / 25)) } : null;
     T.phase = T.glide ? 'glide' : 'walk'; T.d = 0; T.hold = st.hold || 0.8;
     return;
   }
   if (T.phase === 'glide') {
     const G = T.glide; G.t = Math.min(1, G.t + dt / G.dur); const e = G.t < 0.5 ? 2 * G.t * G.t : 1 - Math.pow(-2 * G.t + 2, 2) / 2;
-    pos.lerpVectors(G.p0, G.p1, e); let dy = G.y1 - G.y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = G.y0 + dy * e; pitch = G.q0 + (G.q1 - G.q0) * e;
+    pos.lerpVectors(G.p0, G.p1, e); { const D = G.p0.distanceTo(G.p1); if (D > 12 && !fly) pos.y += Math.sin(Math.PI * e) * Math.min(30, 4 + D * 0.3); } let dy = G.y1 - G.y0; // long hops go up over the roofs instead of through the houses dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = G.y0 + dy * e; pitch = G.q0 + (G.q1 - G.q0) * e;
     if (G.t >= 1) T.phase = 'walk'; return;
   }
   if (T.phase === 'walk') {
@@ -320,34 +455,71 @@ function tourStep(dt) {
     if (st.look !== undefined) T.look = st.look;
     if (st.act === 'talk') { let best = null, bd = 9; for (const P of persons) { if (!P.obj.visible) continue; const d = P.obj.position.distanceTo(camera.position); if (d < bd) { bd = d; best = P; } } if (best) { const v = best.obj.position.clone().sub(pos); T.look = Math.atan2(-v.x, -v.z); const L = LINES[best.role] || LINES.casual, line = L[Math.floor(Math.random() * L.length)]; best.talk = 4; best.faceTo(pos.x, pos.z); talking = { P: best, t: 4 }; bubble.innerHTML = `<b>${line[0]}</b><br>${line[1]}`; bubble.style.display = 'block'; window.sfx('talk'); } }
     if (st.act === 'ticket') { let a = null; for (const c of chunks) if (c.acts) for (const q of c.acts) if (q.kind === 'ticket' && (!a || q.pos.distanceTo(pos) < a.pos.distanceTo(pos))) a = q; if (a) useAct(a); }
-    if (st.act === 'sit') { let a = null; for (const c of chunks) if (c.acts) for (const q of c.acts) if (q.kind === 'seat' && q.pos.distanceTo(pos) < 8 && (!a || q.pos.distanceTo(pos) < a.pos.distanceTo(pos))) a = q; if (a) { sitOn(a); pitch = -0.45; } }
+    if (st.act === 'sit') { let a = null; for (const c of chunks) if (c.acts) for (const q of c.acts) if (q.kind === 'seat' && q.pos.distanceTo(pos) < 8 && (!a || q.pos.distanceTo(pos) < a.pos.distanceTo(pos))) a = q; if (a) { sitOn(a); if (a.serve) orderMeal(a); pitch = -0.45; } }
     if (st.act === 'bell') { BELL.t = 0; BELL.rung = false; }
+    if (st.act === 'use') { let a = null; for (const c of chunks) if (c.acts) for (const q of c.acts) if (q.kind === st.kind && q.pos.distanceTo(pos) < 12 && (!a || q.pos.distanceTo(pos) < a.pos.distanceTo(pos))) a = q; for (const q of WORLD_ACTS) if (q.kind === st.kind && Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < 12) a = a || q; if (a) { if (a.kind !== 'lantern' && a.kind !== 'omikuji') T.look = a.yaw; useAct(a); } }
+    if (st.act === 'eat') T.eat = 0.6;
+    if ((st.home || st.inn) && st._c) { const c = st._c, p = c.plot, side = (c.style.entrance + 0.5) * p.w / Math.max(2, Math.round(p.w / 1.75)) < p.w / 2 ? 1 : -1; const dx = -p.n.x * 0.5 + p.d.x * side, dz = -p.n.z * 0.5 + p.d.z * side; T.look = Math.atan2(-dx, -dz); T.lookP = 0.12; }
     return;
   }
   if (T.phase === 'hold') {
     if (T.look !== undefined) { let dy = T.look - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * Math.min(1, dt * 2.5); }
+    if (T.lookP !== undefined) pitch += (T.lookP - pitch) * Math.min(1, dt * 2);
     if (seat) pos.lerp(seat.cam, Math.min(1, dt * 6));
-    T.hold -= dt; if (T.hold <= 0) { T.look = undefined; T.phase = 'next'; }
+    if (T.eat !== undefined && MEAL.state === 'served') { T.eat -= dt; if (T.eat <= 0) { eatMeal(); T.eat = 1.3; } }
+    T.hold -= dt; if (T.hold <= 0) { T.look = undefined; T.lookP = undefined; T.phase = 'next'; }
   }
+}
+// ---------- where you can walk off the streets: any open ground without a house or water on it, as long as the
+// step up or down from where you stand is small (so you can cross lawns, plazas, gaps between streets and gentle
+// rises, but not climb walls or drop off the river wall)
+const FG = { x0: -245, z0: -170, nx: 370, nz: 300, a: null };
+function buildFreeGrid(town, keep, masses) {
+  const a = new Uint8Array(FG.nx * FG.nz).fill(1);
+  const block = (x0, x1, z0, z1) => { for (let i = Math.max(0, Math.floor(x0 - FG.x0)); i <= Math.min(FG.nx - 1, Math.floor(x1 - FG.x0)); i++) for (let j = Math.max(0, Math.floor(z0 - FG.z0)); j <= Math.min(FG.nz - 1, Math.floor(z1 - FG.z0)); j++) a[j * FG.nx + i] = 0; };
+  for (const p of plots) { const f = plotFootprint(p); block(f.x0 + 0.15, f.x1 - 0.15, f.z0 + 0.15, f.z1 - 0.15); }
+  town.cands.forEach((r, i) => { if ((!keep || keep.has(i)) && r.x0 >= -85) block(r.x0, r.x1, r.z0, r.z1); });
+  for (const r of masses || []) block(r.x0, r.x1, r.z0, r.z1);
+  block(-70, 75, 10.6, 13.4); block(-133, -104, -125, 70); // canal and river water (bridges and stepping stones are streets)
+  FG.a = a; console.log("free cells", a.reduce((s, v) => s + v, 0), "of", a.length);
+}
+function freeCell(x, z) { if (!FG.a) return false; const i = Math.floor(x - FG.x0), j = Math.floor(z - FG.z0); return i >= 0 && j >= 0 && i < FG.nx && j < FG.nz && FG.a[j * FG.nx + i] === 1; }
+function canWalk(x, z) {
+  const dh = Math.abs(H(x, z) - H(pos.x, pos.z));
+  if (walkable(x, z)) return dh < 1.2 || walkable(pos.x, pos.z);
+  return freeCell(x, z) && dh < 0.65;
 }
 function updateLife(dt) {
   autoQuality(dt);
   updateAnimals(dt, camera.position); updateVehicles(dt, camera.position); updateGuide(dt, pos, yaw);
   for (let i = 0; i < CATS.length; i++) { const C = CATS[i]; const d = C.obj.position.distanceTo(camera.position); if (d < 3.2 && C.obj.visible) { _fw.set(-Math.sin(yaw), 0, -Math.cos(yaw)); const dx = C.obj.position.x - pos.x, dz = C.obj.position.z - pos.z; if (dx * _fw.x + dz * _fw.z > 0.5 * Math.hypot(dx, dz)) foundCat(i); } }
 }
-let tram = null, backdrop = null, festGroup = null, skyReady = false;
+let sunL = null, tram = null, backdrop = null, festGroup = null, skyReady = false;
 function setOpen(c) { if (!c.style || !c.style.shop) return; c.open = isOpen(roleOf(c.plot, c.style), c.style.name); for (const pl of c.plaques || []) pl.material = plaqueMat(c.open); }
 const T_NAME = { morning: '早晨', noon: '中午', dusk: '黃昏', night: '夜晚' }, W_NAME = { sun: '晴天', rain: '下雨', snow: '下雪' }, S_NAME = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
+let decals = null, dress = null, nightL = null;
+// the higher you fly, the further the haze starts (street level keeps its depth, the aerial view keeps the town)
+const fogBase = { near: 45, far: 380 };
+function fogForHeight() { if (!scene.fog) return; const hf = 1 + Math.max(0, camera.position.y - 12) / 22; scene.fog.near = fogBase.near * hf; scene.fog.far = fogBase.far * hf; }
 function applyAll() {
   if (!skyReady) { if (!scene.environment) return; initSky(renderer, scene); initFireworks(scene); skyReady = true; }
   if (SKY.festival) SKY.time = 'night';
-  applySky(backdrop); setFestival(SKY.festival, festGroup);
+  applySky(backdrop); fogBase.near = scene.fog.near; fogBase.far = scene.fog.far; fogForHeight(); setDecalWeather(decals, SKY.season, SKY.weather); setNight(SKY.time === 'night' ? 1 : SKY.time === 'dusk' ? 0.45 : 0); setFestival(SKY.festival, festGroup); setIndoorLight(Q.get('indoor') ? +Q.get('indoor') : SKY.time === 'night' ? 0.9 : SKY.time === 'dusk' ? 0.4 : 0.12);
+  { const f = { noon: [0.27, 0.3, 0.38], morning: [0.25, 0.26, 0.32], dusk: [0.22, 0.17, 0.22], night: [0.02, 0.03, 0.06] }[SKY.time]; const k = SKY.weather === 'sun' ? 1 : 0.6; setSkyFill(f[0] * k, f[1] * k, f[2] * k); }
   for (const c of chunks) if (c.style) setOpen(c);
-  const b = id => document.getElementById(id); if (b('bTime')) { b('bTime').textContent = '時間：' + T_NAME[SKY.time]; b('bWeather').textContent = W_NAME[SKY.weather]; b('bSeason').textContent = '季節：' + S_NAME[SKY.season]; b('bFest').classList.toggle('on', SKY.festival); }
+  const b = id => document.getElementById(id); if (b('bTime')) { b('bTime').textContent = SKY.flow ? '時間流動 ' + clockStr() : '時間：' + T_NAME[SKY.time]; b('bWeather').textContent = W_NAME[SKY.weather]; b('bSeason').textContent = '季節：' + S_NAME[SKY.season]; b('bFest').classList.toggle('on', SKY.festival); }
 }
 const cyc = (a, v) => a[(a.indexOf(v) + 1) % a.length];
-for (const [id, fn] of [['bTime', () => { SKY.time = cyc(['morning', 'noon', 'dusk', 'night'], SKY.time); if (SKY.time !== 'night') SKY.festival = false; }], ['bWeather', () => { SKY.weather = cyc(['sun', 'rain', 'snow'], SKY.weather); }], ['bSeason', () => { SKY.season = cyc(['spring', 'summer', 'autumn', 'winter'], SKY.season); }], ['bFest', () => { SKY.festival = !SKY.festival; }]]) { const el = document.getElementById(id); if (el) el.onclick = () => { fn(); applyAll(); }; }
-if (Q.get('time')) SKY.time = Q.get('time'); if (Q.get('weather')) SKY.weather = Q.get('weather'); if (Q.get('season')) SKY.season = Q.get('season'); if (Q.has('fest')) SKY.festival = true;
+// time flowing on its own: one hour of the day every 40 seconds; the sky, light and shop hours follow
+function timeOfHour(h) { return h >= 5 && h < 9.5 ? 'morning' : h >= 9.5 && h < 16 ? 'noon' : h >= 16 && h < 19 ? 'dusk' : 'night'; }
+function clockStr() { const h = Math.floor(SKY.hour), m = Math.floor((SKY.hour - h) * 60); return `${String(h).padStart(2, '0')}:${String(m - m % 10).padStart(2, '0')}`; }
+function updateFlow(dt) {
+  if (!SKY.flow) return; SKY.hour = (SKY.hour + dt / 40) % 24; const t = timeOfHour(SKY.hour);
+  if (t !== SKY.time) { SKY.time = t; if (t !== 'night') SKY.festival = false; applyAll(); }
+  const el = document.getElementById('bTime'); const cs = '時間流動 ' + clockStr(); if (el && el.textContent !== cs) el.textContent = cs;
+}
+for (const [id, fn] of [['bTime', () => { if (SKY.flow) { SKY.flow = false; SKY.time = 'morning'; } else if (SKY.time === 'night') { SKY.flow = true; SKY.hour = 7; SKY.time = timeOfHour(7); } else SKY.time = cyc(['morning', 'noon', 'dusk', 'night'], SKY.time); if (SKY.time !== 'night') SKY.festival = false; }], ['bWeather', () => { SKY.weather = cyc(['sun', 'rain', 'snow'], SKY.weather); }], ['bSeason', () => { SKY.season = cyc(['spring', 'summer', 'autumn', 'winter'], SKY.season); }], ['bFest', () => { SKY.festival = !SKY.festival; }]]) { const el = document.getElementById(id); if (el) el.onclick = () => { fn(); applyAll(); }; }
+if (Q.get('time')) SKY.time = Q.get('time'); if (Q.get('hour')) { SKY.flow = true; SKY.hour = +Q.get('hour'); SKY.time = timeOfHour(SKY.hour); } if (Q.get('weather')) SKY.weather = Q.get('weather'); if (Q.get('season')) SKY.season = Q.get('season'); if (Q.has('fest')) SKY.festival = true;
 function updateBell(dt) { // the log is pulled back, swings into the bell, the bell sways and hums
   if (BELL.t === undefined) return; BELL.t += dt; const t = BELL.t;
   const lg = BELL.log, b = BELL.bell; if (!lg || !b || !lg.parent) return;
@@ -423,7 +595,7 @@ const spots = [
   { n: '跳石過河', p: [-108, eye(-108, 29.4), 29.4], yaw: Math.PI / 2, pitch: -0.12 },
   { n: '鴨川橋', p: [-99, eye(-99, -45), -45], yaw: Math.PI / 2 + 0.05, pitch: 0.04 },
   { n: '彎曲上坡路', p: [-158, eye(-158, -47), -47], yaw: 0.95, pitch: 0.1 },
-  { n: '寺院山門', p: [-185, eye(-185, -74.5), -74.5], yaw: Math.PI / 2 + 0.05, pitch: 0.14 },
+  { n: '寺院山門', p: [-183.2, eye(-183.2, -71.3), -71.3], yaw: 1.2, pitch: 0.12 },
   { n: '寺院本堂', p: [-201, eye(-201, -76), -76], yaw: Math.PI / 2, pitch: 0.12 },
   { n: '鐘樓', p: [-196.5, eye(-196.5, -88.5), -88.5], yaw: 1.1, pitch: 0.18 },
   { n: '西邊俯瞰', p: [-60, 45, 40], yaw: 1.0, pitch: -0.42, fly: true },
@@ -509,43 +681,57 @@ let lifeP = null;
 function spawnLife() {
   if (lifeP) return lifeP;
   const Hs = (x, z) => H(x, z);
-  for (const [k, r] of [['rickshaw', [[1.6, 60], [1.6, -40]]], ['bike', [[-60, 17.3], [-4, 17.3]]], ['bike', [[22, 17.3], [68, 17.3]]], ['bike', [[-92.8, -100], [-92.8, 55]]], ['rickshaw', [[-90.8, -40], [-90.8, 50]]], ['truck', [[-60, -45], [80, -45]]], ['truck', [[-60, -97.5], [42, -97.5]]], ['bike', [[-63, 90], [-63, 25]]], ['bike', [[-55, 69.5], [65, 69.5]]]]) addVehicle(scene, k, r.map(([x, z]) => [x + (k === 'bike' ? 0.8 : 0), z]), Hs, { wait: Math.random() * 8 });
+  for (const [k, r] of [['rickshaw', [[0.9, 60], [0.9, -40]]], ['bike', [[-60, 17.3], [-4, 17.3]]], ['bike', [[22, 17.3], [68, 17.3]]], ['bike', [[-92.8, -100], [-92.8, 55]]], ['rickshaw', [[-90.8, -40], [-90.8, 50]]], ['truck', [[-60, -45], [80, -45]]], ['truck', [[-60, -97.5], [42, -97.5]]], ['bike', [[-63, 90], [-63, 25]]], ['bike', [[-55, 69.5], [65, 69.5]]]]) addVehicle(scene, k, r.map(([x, z]) => [x + (k === 'bike' ? 0.8 : 0), z]), Hs, { wait: Math.random() * 8 });
   const shops = chunks.filter(c => c.style && c.style.shop).map(c => { const e = c.door; return { x: e.x, z: e.z, name: c.plot.kind === 'ramen' ? '麺処 灯' : c.plot.kind === 'wagashi' ? '京菓子 小春堂' : c.style.name, role: c.plot.kind || roleOf(c.plot, c.style), roleName: c.plot.kind === 'ramen' ? '拉麵店' : c.plot.kind === 'wagashi' ? '和菓子店' : roleOfName(c.style), c, get open() { return c.open; } }; });
   initGuide(plots, shops, sh => { if (fly) toggleFly(); const n = sh.c.plot.n; const p = new THREE.Vector3(sh.x + n.x * 2.6, 0, sh.z + n.z * 2.6); p.y = H(p.x, p.z) + 1.6; flyTo = { t: 0, p0: pos.clone(), p1: p, y0: yaw, y1: Math.atan2(n.x, n.z), q0: pitch, q1: 0.05 }; });
   lifeP = loadAnimals().then(() => {
-    const cats = [[-38.3, -6.4, 1.2], [13.5, 29.6, 2.6], [64.5, -74.6, -1.5], [-187.5, -79.6, 1.6], [-98.5, 7.5, -1.4], [27.5, 61, 0.5], [-21, -62.5, 2.2], [-142.5, 30.5, 1.0], [48.5, -126, 3.0]];
+    const cats = CAT_SPOTS;
     cats.forEach(([x, z, yw], i) => addCat(scene, x, H(x, z), z, yw, i, { clip: i % 3 === 0 ? 'Idle' : 'Idle_2_HeadLow' })); setCatCount(cats.length);
-    addDog(scene, [[1.2, 40], [1.2, -20]], Hs); addDog(scene, [[-101.5, -35], [-101.5, 50]], Hs); addDog(scene, [[-30, -78], [-16, -78], [-16, -64], [-30, -64]], Hs); addDog(scene, [[20.5, 51]], Hs, { still: true, yaw: 1.2 }); addDog(scene, [[-60, 69.5], [40, 69.5]], Hs);
+    addDog(scene, [[-1.1, 40], [-1.1, -20]], Hs); addDog(scene, [[-101.5, -35], [-101.5, 50]], Hs); addDog(scene, [[-30, -78], [-16, -78], [-16, -64], [-30, -64]], Hs); addDog(scene, [[20.5, 51]], Hs, { still: true, yaw: 1.2 }); addDog(scene, [[-60, 69.5], [40, 69.5]], Hs);
     for (const [x, z] of [[11, 27.5], [14, 52], [-205, -68], [-143, -45], [-42.5, -2.6], [5, -8]]) addFlock(scene, x, z, Hs, 8);
+    // two walkers out with a dog on a leash
+    for (let k = 0; k < 2 && WALKERS.length; k++) { const P = WALKERS[(k * 11 + 5) % WALKERS.length]; if (P.kid || P.dog) continue; const D = addDog(scene, [[P.obj.position.x, P.obj.position.z]], Hs, { scale: 0.4 }); if (!D) continue; D.follow = P; P.dog = D;
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); D.leash = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x8a2a1a })); D.leash.frustumCulled = false; scene.add(D.leash); }
   }).catch(e => console.log('animals', e));
   return lifeP;
 }
 function streetPeople() {
   if (!hasPeople()) return;
+  if (!OBST.length) OBST.push(...placeObstacles());
   // more walkers: along every ordinary street, back and forth, stopping to look around at the ends
   let sk = 0; const prng = () => { sk = (sk * 1664525 + 1013904223) >>> 0; return sk / 4294967296; }; sk = 4242;
   for (const st of STREETS) {
-    if (st.plaza || st.top || st.shrine || st.park || !st.w) continue;
+    if (st.poly && st.id === 'SL') { // the winding slope: walk along its centre line
+      const pts = st.poly.map(q => new THREE.Vector3(q[0], H(q[0], q[1], true), q[1]));
+      for (let k = 0; k < 2; k++) { const P = makePerson({ seed: 1150 + k, clip: 'Walk_Loop', idle: 'Idle_LookAround_Loop', pause: 4, outfit: k ? 'kimono' : 'casual', pos: pts[k ? pts.length - 1 : 0], path: k ? pts.slice().reverse() : pts, ground: (x, z) => H(x, z, true), speed: 1.05 }); if (P) { scene.add(P.obj); persons.add(P); } }
+      continue;
+    }
+    if (st.poly || st.plaza || st.top || st.shrine || st.park || !st.w) continue;
     const along = st.x1 - st.x0 > st.z1 - st.z0, len = along ? st.x1 - st.x0 : st.z1 - st.z0, n = Math.max(1, Math.round(len / 28));
     for (let k = 0; k < n; k++) {
-      const off = (prng() - 0.5) * Math.max(0.4, st.w - 1.6), a0 = (along ? st.x0 : st.z0) + 2 + prng() * len * 0.3, a1 = (along ? st.x1 : st.z1) - 2 - prng() * len * 0.3;
-      const c = along ? (st.z0 + st.z1) / 2 + off : (st.x0 + st.x1) / 2 + off; const pts = [];
-      for (let t = 0; t <= 1.0001; t += 1 / Math.max(1, Math.round((a1 - a0) / 6))) { const a = a0 + (a1 - a0) * t; const x = along ? a : c, z = along ? c : a; pts.push(new THREE.Vector3(x, H(x, z, true), z)); }
+      let off = (prng() - 0.5) * Math.max(0.4, st.w - 1.6); const a0 = (along ? st.x0 : st.z0) + 2 + prng() * len * 0.3, a1 = (along ? st.x1 : st.z1) - 2 - prng() * len * 0.3;
+      const lineOf = o => { const c = along ? (st.z0 + st.z1) / 2 + o : (st.x0 + st.x1) / 2 + o; const q = []; for (let t = 0; t <= 1.0001; t += 1 / Math.max(1, Math.round((a1 - a0) / 6))) { const a = a0 + (a1 - a0) * t; const x = along ? a : c, z = along ? c : a; q.push(new THREE.Vector3(x, H(x, z, true), z)); } return q; };
+      // pick a lane that doesn't walk through a pole, tree, cat, bench or a house corner
+      const clear = q => { for (let i = 1; i < q.length; i++) { for (const o of OBST) if (segDist(o.x, o.z, q[i - 1], q[i]) < o.r + 0.3) return false; for (let t = 0; t <= 1; t += 0.1) if (inFoot(q[i - 1].x + (q[i].x - q[i - 1].x) * t, q[i - 1].z + (q[i].z - q[i - 1].z) * t, 0.3)) return false; } return true; };
+      let pts = lineOf(off); for (let tr = 0; tr < 12 && !clear(pts); tr++) { off = (prng() - 0.5) * Math.max(0.4, st.w - 1.2); pts = lineOf(off); } if (!clear(pts)) { placeFix.walkerDropped++; continue; }
       if (pts.length < 2) continue;
-      const P = makePerson({ seed: 1200 + sk % 997, clip: prng() < 0.2 ? 'Walk_Formal_Loop' : 'Walk_Loop', idle: ['Idle_LookAround_Loop', 'Idle_TalkingPhone_Loop', 'Idle_Loop'][Math.floor(prng() * 3)], pause: 3 + prng() * 4, outfit: prng() < 0.3 ? 'kimono' : 'casual', pos: pts[0], path: pts, speed: 1.0 + prng() * 0.35 });
-      if (P) { scene.add(P.obj); persons.add(P); }
+      const P = makePerson({ seed: 1200 + sk % 997, clip: prng() < 0.2 ? 'Walk_Formal_Loop' : 'Walk_Loop', idle: ['Idle_LookAround_Loop', 'Idle_TalkingPhone_Loop', 'Idle_Loop'][Math.floor(prng() * 3)], pause: 3 + prng() * 4, outfit: prng() < 0.3 ? 'kimono' : 'casual', pos: pts[0], path: pts, ground: (x, z) => H(x, z, true), speed: 1.0 + prng() * 0.35 });
+      if (P) { scene.add(P.obj); persons.add(P); WALKERS.push(P); }
     }
   }
+  // parents walking with a child at their side (the child holds hands, walks when they walk)
+  for (let k = 0; k < Math.min(5, WALKERS.length); k++) { const par = WALKERS[(k * 7 + 3) % WALKERS.length]; if (par.kid) continue;
+    const C = makePerson({ seed: 2600 + k, clip: 'Walk_Loop', outfit: 'casual', scale: 0.62, pos: par.obj.position.clone() }); if (!C) continue; C.parent = par; par.kid = C; scene.add(C.obj); persons.add(C); KIDS.push(C); }
   // shoppers: walk from the street through a shop's door, look around inside, walk back out
   const shops = chunks.filter(c => c.kind === 'house' && c.style.shop && c.plot.kind !== 'ramen' && c.plot.kind !== 'wagashi');
   for (let k = 0; k < Math.min(26, shops.length); k++) {
     const c = shops[Math.floor(prng() * shops.length)]; const e = entranceOf(c.plot, c.style), n = c.plot.n;
     const lat = (prng() - 0.5) * 3; const o = e.out.clone().addScaledVector(c.plot.d, lat);
     const pts = [new THREE.Vector3(o.x, H(o.x, o.z, true), o.z), new THREE.Vector3(e.out.x, H(e.out.x, e.out.z, true), e.out.z), new THREE.Vector3(e.door.x, e.floor, e.door.z), new THREE.Vector3(e.inside.x, e.floor, e.inside.z)];
-    const P = makePerson({ seed: 1700 + k, clip: 'Walk_Loop', idle: 'Idle_LookAround_Loop', pause: 5 + prng() * 5, outfit: prng() < 0.35 ? 'kimono' : 'casual', pos: pts[0], path: pts, speed: 1.0 });
+    const P = makePerson({ seed: 1700 + k, clip: 'Walk_Loop', idle: 'Idle_LookAround_Loop', pause: 5 + prng() * 5, outfit: prng() < 0.35 ? 'kimono' : 'casual', pos: pts[0], path: pts, speed: 1.0, ground: (x, z) => ((x - e.door.x) * n.x + (z - e.door.z) * n.z > 0.12 ? H(x, z, true) : e.floor) }); // street level outside, floor level inside
     if (!P) continue;
     // behind the door, only visible once that house's real rooms are loaded
-    P.hide = () => c.level !== 2 && (P.obj.position.x - e.door.x) * n.x + (P.obj.position.z - e.door.z) * n.z < -0.1;
+    P.hide = () => c.level !== 2 && (P.obj.position.x - e.door.x) * n.x + (P.obj.position.z - e.door.z) * n.z < -0.1; P.shopper = true;
     scene.add(P.obj); persons.add(P);
   }
 
@@ -559,15 +745,21 @@ function streetPeople() {
   for (const [x, z, a] of [[-31, -64, 0.4], [-16, -64, -0.4], [12, 55.2, 0], [19, 55.2, 0]]) { const P = makePerson({ seed: 900 + x, clip: 'Sitting_Idle_Loop', pos: V3(x + Math.sin(a) * 0.1, z + Math.cos(a) * 0.1), yaw: a + Math.PI, outfit: 'casual' }); if (P) { scene.add(P.obj); persons.add(P); } }
 }
 // each person is one draw call: show only the ones that can matter (indoor people from near the door, at most 22 at once)
-const MAX_PPL = 22; const pplVis = [];
+const MAX_PPL = 22; const pplVis = []; let chatT = 0;
+const camFwdV = new THREE.Vector3(), camToP = new THREE.Vector3();
 function updatePeople(dt) {
-  pplVis.length = 0;
+  pplVis.length = 0; camera.getWorldDirection(camFwdV);
+  const guided = !!(tour || SHOT); // during the guided tour and the stills, nobody stands right in front of the camera
   for (const P of persons) {
     const d = P.obj.position.distanceTo(camera.position); sph.set(P.obj.position, 1.2);
-    const show = d > 0.75 && d < (P.indoor ? 22 : 36) && (d < 3 || frustum.intersectsSphere(sph)) && !(P.hide && P.hide()); P.obj.visible = false; P._d = d; // never right in your face
+    let blocks = false; if (guided && !P.indoor && d < 4.5) { camToP.subVectors(P.obj.position, camera.position); camToP.y = 0; const f = camToP.normalize().dot(camFwdV.set(camFwdV.x, 0, camFwdV.z).normalize()); blocks = d < 1.8 || f > 0.88; }
+    const show = d > 0.75 && !blocks && d < (P.indoor ? 22 : 36) && (d < 3 || frustum.intersectsSphere(sph)) && !(P.hide && P.hide()); P.obj.visible = false; P._d = d; // never right in your face
     if (show) pplVis.push(P); else if (P.path) P.update(dt);
   }
   pplVis.sort((a, b) => a._d - b._d);
+  for (const C of KIDS) { const o = C.parent.obj, r = o.rotation.y; C.obj.position.set(o.position.x + Math.cos(r) * 0.42, o.position.y, o.position.z - Math.sin(r) * 0.42); C.obj.rotation.y = r; C.setPose(C.parent.moving() ? 'Walk_Loop' : 'Idle_Loop'); C.obj.visible = o.visible; if (C.obj.visible) C.mixer.update(dt); }
+  chatT -= dt; if (chatT <= 0) { chatT = 1.2; for (let a = 0; a < pplVis.length; a++) { const A = pplVis[a]; if (!A.path || A.indoor || A.talk > 0 || A.parent || !A.moving()) continue; for (let b = a + 1; b < pplVis.length; b++) { const B = pplVis[b]; if (!B.path || B.indoor || B.talk > 0 || B.parent || !B.moving()) continue; if (A.obj.position.distanceTo(B.obj.position) < 1.3 && Math.random() < 0.5) { const t = 4 + Math.random() * 4; A.chat(t, B.obj.position.x, B.obj.position.z); B.chat(t, A.obj.position.x, A.obj.position.z); break; } } } }
+  const wet = SKY.weather === 'rain' || SKY.weather === 'snow'; for (const P of pplVis) setUmbrella(P, wet && !P.indoor && !P.seated && !P.clipName?.startsWith('Sit'));
   for (let k = 0; k < pplVis.length; k++) { const P = pplVis[k]; if (k < MAX_PPL) { P.obj.visible = true; P.update(dt); } else if (P.path) P.update(dt); }
 }
 // ---------- offline: which background houses can be seen from walkable ground ----------
@@ -623,9 +815,8 @@ async function boot() {
   const fps = plots.filter(p => !p.f.west).map(plotFootprint);
   // background houses: only the ones that can be seen from somewhere you can walk (precomputed list)
   const visList = await visP; const keep = visList ? new Set(visList) : null;
-  const addTown = () => { const town = groundAndTown(fps, keep); townCount = keep ? keep.size : town.count; townAll = town.cands.length; scene.add(town.build()); scene.add(westGround(plots.filter(p => p.f.west).map(plotFootprint)).build()); backdrop = makeBackdrop(FOG.getHex()); scene.add(backdrop); if (!festGroup) { festGroup = makeFestival(); scene.add(festGroup); } applyAll(); if (!tram) { tram = makeTram(); scene.add(tram); } return town; };
+  const addTown = () => { const town = groundAndTown(fps, keep); townCount = keep ? keep.size : town.count; townAll = town.cands.length; scene.add(town.build()); if (!decals) { decals = makeDecals(chunks.filter(c => /maple/.test(c.id)).map(c => ({ x: c.center.x, z: c.center.z, r: c.radius }))); scene.add(decals); dress = makeStreetDress(plots); scene.add(dress); nightL = makeNightLights(plots, dress); scene.add(nightL); console.log('NIGHT ' + JSON.stringify(nightL.userData.count)); console.log('DRESS ' + JSON.stringify(dress.userData.counts) + ' decals ' + decals.userData.count); } const wg = westGround(plots.filter(p => p.f.west).map(plotFootprint)); scene.add(wg.build()); buildFreeGrid(town, keep, wg.masses); if (!Q.has('nobake')) { patchScene(scene); for (const m of Object.values(MAT)) patchBake(m); for (const t of Object.values(ITYPE)) patchBake(t.mat); loadInfo.bake = bake(renderer, scene); if (!sunL) { sunL = new THREE.DirectionalLight(0xfff0d8, 2.2); sunL.position.copy(SUN).multiplyScalar(100); scene.add(sunL); window.__sun = sunL; } applyAll(); } backdrop = makeBackdrop(FOG.getHex()); scene.add(backdrop); if (!festGroup) { festGroup = makeFestival(); scene.add(festGroup); } applyAll(); if (!tram) { tram = makeTram(); scene.add(tram); } return town; };
   if (Q.has('bakevis')) { const town = addTown(); bakeVisibility(town.cands, fps); window.__shotsDone = true; return; }
-  if (SHOT || OLDLOAD) addTown();
   prog(0.5, '天空');
   const pm = new THREE.PMREMGenerator(renderer);
   const hdr = await hdrP;
@@ -635,7 +826,7 @@ async function boot() {
   const skyP = OLDLOAD ? Promise.resolve() : new Promise(r => new THREE.TextureLoader().load('./env/sky_bg.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; if (skyReady) { setBaseBg(t); applyAll(); } else scene.background = t; scene.backgroundIntensity = 1.0; r(); }, undefined, r));
   if (SHOT) await skyP;
   prog(0.7, '粗略版本');
-  buildCoarseBatches(); if (SHOT || OLDLOAD) { streetPeople(); spawnLife(); }
+  buildCoarseBatches(); if (SHOT || OLDLOAD) { addTown(); streetPeople(); spawnLife(); }
   loadInfo.first = Math.round(performance.now() - T0); console.log('FIRST ' + loadInfo.first + ' ms');
   if (!SHOT && !OLDLOAD) { setTimeout(() => { addTown(); loadInfo.town = Math.round(performance.now() - T0); }, 30); (pplP = loadPeople().catch(e => console.log('people', e))).then(() => { streetPeople(); spawnLife(); loadInfo.people = Math.round(performance.now() - T0); }); }
   $('load').style.opacity = 0; setTimeout(() => $('load').style.display = 'none', 700);
@@ -651,7 +842,7 @@ function loop(now) {
   if (Q.has('timing') && now - (loop.tl || 0) > 4000) { loop.tl = now; console.log('T ' + Math.round(now - T0) + ' tex ' + texDone + '/' + texCount() + ' fine ' + fineCount + ' allFine ' + loadInfo.allFine + ' pend ' + chunks.filter(c => c.level < 1 && (c.dist < FINE_NEAR || (c.vis && c.dist < FINE_VIEW))).length); }
   if (Q.has('timing') && !loadInfo.sharp && loadInfo.allFine && texDone >= texCount()) { loadInfo.sharp = Math.round(performance.now() - T0); console.log('SHARP ' + loadInfo.sharp + ' ms (fine ' + loadInfo.allFine + ', build cpu ' + Math.round(loadInfo.buildMs) + ' ms, tex ' + loadInfo.texAll + ')'); window.__shotsDone = true; }
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; updateDress(now / 1000);
   if (seg) { seg.f.push(dt * 1000); seg.tris += renderer.info.render.triangles; seg.calls += renderer.info.render.calls; }
   if (tour && (joy.id !== null || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown)) stopTour();
   if (tour) tourStep(dt);
@@ -670,20 +861,22 @@ function loop(now) {
       if (fly) fwd.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       const nx = pos.x + (fwd.x * -mz + right.x * mx) * sp, nz = pos.z + (fwd.z * -mz + right.z * mx) * sp;
       if (fly) { pos.x = nx; pos.z = nz; pos.y += fwd.y * -mz * sp; }
-      else { if (walkable(nx, pos.z)) pos.x = nx; if (walkable(pos.x, nz)) pos.z = nz; }
+      else { if (canWalk(nx, pos.z)) pos.x = nx; if (canWalk(pos.x, nz)) pos.z = nz; }
     }
     if (!fly && !seat) pos.y += (H(pos.x, pos.z) + 1.6 - pos.y) * Math.min(1, dt * 10);
   }
   // walking: the head bobs a little with each step and settles when you stop
   { const sp = Math.hypot(pos.x - bob.x, pos.z - bob.z); bob.x = pos.x; bob.z = pos.z; const walking = !fly && !seat && sp > 0.002 && sp < 0.5; const ph0 = bob.ph; bob.ph += sp * 3.4; if (walking && Math.floor(bob.ph / Math.PI) !== Math.floor(ph0 / Math.PI)) window.sfx('step'); bob.a += ((walking ? 1 : 0) - bob.a) * Math.min(1, dt * 6); }
   camera.position.copy(pos); camera.position.y += Math.sin(bob.ph * 2) * 0.028 * bob.a; camera.rotation.set(pitch, yaw, Math.sin(bob.ph) * 0.006 * bob.a + (PHOTO.on ? PHOTO.roll : 0)); { const fv = PHOTO.on ? PHOTO.fov : 62; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * 0.25; camera.updateProjectionMatrix(); } }
-  updateDoors(dt); updateActs(); updateSky(dt, camera.position, now / 1000);
+  updateThird(dt);
+  updateDoors(dt); updateActs(); updateSky(dt, camera.position, now / 1000); updateFlow(dt); updateMeal(dt); updateSwings(dt); updateRiverNight(dt, now); updateZukan(dt);
   if (now - (loop.amb || 0) > 500) { loop.amb = now; const day = SKY.time !== 'night', rain = SKY.weather === 'rain';
     setAmbience({ rain: rain ? 1 : 0, river: Math.max(0, Math.min(1, 1 - (Math.abs(pos.x + 118) - 14) / 30)), crowd: SKY.festival ? 1 : Math.max(0, 1 - Math.hypot(pos.x - 17, pos.z - 56) / 25), wind: SKY.weather === 'snow' ? 0.8 : 0.15, birds: day && !rain ? 0.22 : 0, crickets: !day && SKY.season !== 'winter' ? 0.5 : 0 }); }
   camera.updateMatrixWorld();
   if (lastBuildMs < 45 || Math.random() < 0.5) schedule(); else lastBuildMs *= 0.7;
   if (!loadInfo.allFine && fineIdle && fineCount > 0) loadInfo.allFine = Math.round(performance.now() - T0);
   updatePeople(dt); updateBubble(dt); steamTime.value = now / 1000; updateLife(dt);
+  fogForHeight();
   if (!Q.has('timing') || now - (loop.lr || 0) > 600) { renderer.render(scene, camera); loop.lr = now; }
   statT += dt;
   const pending = chunks.filter(c => c.level < 1 && (c.dist < FINE_NEAR || (c.vis && c.dist < FINE_VIEW))).length;
@@ -734,6 +927,71 @@ async function audit() {
   out.push(...flog.map(f => `${f[0].toFixed(1)} s ${f[1]} ${f[2]}（${f[3]} m）`));
   const txt = out.join('\n'); console.log(txt.slice(0, 380));
   if (window.__save) await window.__save('audit.txt', 'data:text/plain;base64,' + btoa(unescape(encodeURIComponent(txt))));
+}
+
+// ---------- offline: numeric placement check (clipping, floating, blocking, facing) ----------
+function placeObstacles() {
+  const ob = [];
+  for (const q of POLES) ob.push({ x: q.x, z: q.z, r: q.small ? 0.15 : 0.2, what: '電線桿' });
+  for (const c of chunks) if (c.kind === 'plant' && /maple|pine|willow|tmtree/.test(c.id)) ob.push({ x: c.center.x, z: c.center.z, r: 0.35, what: '樹 ' + c.id });
+  for (const [x, z] of CAT_SPOTS) ob.push({ x, z, r: 0.3, what: '貓' });
+  for (const o of FIXED_PROPS) ob.push(o);
+  for (const o of DRESS_OBST) ob.push(o);
+  return ob;
+}
+
+// move any pole that stands in front of a door or out in the middle of a street to the nearest safe spot
+function adjustPoles() {
+  const doors = chunks.filter(c => c.kind === 'house').map(c => ({ e: entranceOf(c.plot, c.style), n: c.plot.n }));
+  for (const q of POLES) {
+    let moved = false;
+    for (let k = 0; k < 3; k++) {
+      const d = doors.find(D => { const o = D.e.out.clone().addScaledVector(D.n, -1.2); return Math.hypot(q.x - o.x, q.z - o.z) < 1.0; });
+      if (!d) break; const t = new THREE.Vector3(-d.n.z, 0, d.n.x); q.x += t.x * 1.4; q.z += t.z * 1.4; moved = true;
+    }
+    for (const st of STREETS) { if (st.poly || st.plaza || st.park || st.top || st.shrine || !st.w) continue; if (q.x < st.x0 || q.x > st.x1 || q.z < st.z0 || q.z > st.z1) continue;
+      const along = st.x1 - st.x0 > st.z1 - st.z0;
+      if (along) { const e0 = q.z - st.z0, e1 = st.z1 - q.z; if (Math.min(e0, e1) > 1.1) { q.z = e0 < e1 ? st.z0 + 0.35 : st.z1 - 0.35; moved = true; } }
+      else { const e0 = q.x - st.x0, e1 = st.x1 - q.x; if (Math.min(e0, e1) > 1.1) { q.x = e0 < e1 ? st.x0 + 0.35 : st.x1 - 0.35; moved = true; } } }
+    if (moved) placeFix.polesMoved++;
+  }
+}
+function inFoot(x, z, m = 0.15) { for (const p of plots) { const dx = x - p.S.x, dz = z - p.S.z, u = dx * p.d.x + dz * p.d.z, v = -(dx * p.n.x + dz * p.n.z); if (u > m && u < p.w - m && v > m && v < p.depth - m) return p; } return null; } // oriented house rectangle
+function edgeClear(x, z) { // distance to the nearer long edge of the rectangular street the point is on (Infinity if none)
+  let best = -1; for (const st of STREETS) { if (st.poly || st.plaza || st.park || st.top || st.shrine || !st.w) continue; if (x < st.x0 || x > st.x1 || z < st.z0 || z > st.z1) continue; const along = st.x1 - st.x0 > st.z1 - st.z0; const d = along ? Math.min(z - st.z0, st.z1 - z) : Math.min(x - st.x0, st.x1 - x); best = Math.max(best, d); }
+  return best;
+}
+function segDist(px, pz, a, b) { const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz; let t = L ? ((px - a.x) * dx + (pz - a.z) * dz) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(a.x + dx * t - px, a.z + dz * t - pz); }
+async function placeCheck() {
+  if (lifeP) await lifeP;
+  for (const k in PLACE) PLACE[k] = 0; for (const c of chunks) if (c.kind === 'house') { const S0 = c.build(1); if (S0.dispose) S0.dispose(); }
+  const out = [], bad = [], ob = placeObstacles(); const tally = {};
+  const hit = (cat, msg) => { tally[cat] = (tally[cat] || 0) + 1; bad.push(cat + '：' + msg); };
+  const f1 = v => v.toFixed(1);
+  // 1. trees and poles: inside a house, or standing out in the middle of a street
+  for (const o of ob) { if (o.what === '貓') continue; if (inFoot(o.x, o.z, 0.05)) hit('穿進房子', `${o.what} (${f1(o.x)},${f1(o.z)})`); const e = edgeClear(o.x, o.z); if (e > 1.1 && !o.ok) hit('擋在路中間', `${o.what} (${f1(o.x)},${f1(o.z)}) 離路邊 ${f1(e)} m`); }
+  // 2. walkers, dogs and vehicles: paths through houses or through poles/trees/props
+  let nw = 0;
+  for (const P of persons) { if (!P.path || P.indoor) continue; nw++; const pts = P.path; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i];
+    if (P.shopper && i >= 2) continue;
+    for (let t = 0; t <= 1; t += 0.1) { const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (inFoot(x, z, 0.3)) { hit('路人穿牆', `路人 ${nw} 走過房子 (${f1(x)},${f1(z)})`); t = 2; i = pts.length; } }
+    for (const o of ob) if (segDist(o.x, o.z, a, b) < o.r + 0.25) { hit('路人穿過物件', `路人 ${nw} 穿過${o.what} (${f1(o.x)},${f1(o.z)})`); } } }
+  for (const A of ANIMALS) { if (A.kind !== 'dog' || A.path.length < 2) continue; const pts = A.path.concat(A.path.length > 2 ? [A.path[0]] : []); for (let i = 1; i < pts.length; i++) { for (const o of ob) if (o.what !== '貓' && segDist(o.x, o.z, pts[i - 1], pts[i]) < o.r + 0.2) hit('狗穿過物件', `${o.what} (${f1(o.x)},${f1(o.z)})`); } }
+  for (const V of VEH) { const pts = V.route; for (let i = 1; i < pts.length; i++) { for (let t = 0; t <= 1; t += 0.02) { const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, z = pts[i - 1].z + (pts[i].z - pts[i - 1].z) * t; if (inFoot(x, z, 0.3) || (!walkable(x, z) && !freeCell(x, z))) { hit('車子穿牆或走出路面', `${V.kind} (${f1(x)},${f1(z)})`); break; } }
+    for (const o of ob) if (segDist(o.x, o.z, pts[i - 1], pts[i]) < o.r + (V.kind === 'truck' ? 0.9 : 0.55)) hit('車子穿過物件', `${V.kind} 穿過${o.what} (${f1(o.x)},${f1(o.z)})`); } }
+  // 3. cats: inside walls or floating / sunk
+  for (const C of CATS) { const p = C.home; if (inFoot(p.x, p.z, 0.05)) hit('貓在牆裡', `(${f1(p.x)},${f1(p.z)})`); if (Math.abs(p.y - H(p.x, p.z)) > 0.12) hit('貓浮空或陷地', `(${f1(p.x)},${f1(p.z)}) 差 ${f1(p.y - H(p.x, p.z))} m`); }
+  // 4. doors: can you reach every street door, and is anything parked in front of it
+  let doors = 0, doorBad = 0; for (const c of chunks) if (c.kind === 'house') { doors++; const e = entranceOf(c.plot, c.style); let ok = false; for (const d of [0.6, 1.2, 1.8, 2.4]) { const q = e.door.clone().addScaledVector(c.plot.n, d); if (walkable(q.x, q.z) || freeCell(q.x, q.z)) ok = true; } if (!ok) { doorBad++; } for (const o of ob) if (o.what !== '貓' && Math.hypot(o.x - e.out.x + c.plot.n.x * 1.2, o.z - e.out.z + c.plot.n.z * 1.2) < 0.7) hit('擋門口', `${o.what} 擋 ${c.id} 門口`); }
+  // 5. walking people, sampled over two minutes: floating or sinking, and walking into walls
+  let samples = 0, flo = 0; const floAt = []; for (let k = 0; k < 480; k++) { for (const P of persons) if (P.path && !P.indoor) { P.update(0.25); if (k % 8) continue; samples++; const q = P.obj.position; const g = P.ground ? P.ground(q.x, q.z) : H(q.x, q.z, true); if (Math.abs(q.y - g) > 0.2 && !(P.hide && P.hide())) { flo++; if (floAt.length < 40) floAt.push(`(${f1(q.x)},${f1(q.z)} 差${f1(q.y - g)}${P.shopper ? ' 顧客' : ''})`); } } }
+  if (flo) hit('路人浮空或陷地', `${flo} 次取樣（共 ${samples}）` + floAt.slice(0, 6).join(' '));
+  out.push('擺放檢查（數字檢查，跟每 25 公尺一張的街景照片分開做）', '',
+    `檢查的物件：電線桿 ${POLES.length} 支、樹 ${ob.filter(o => o.what.startsWith('樹')).length} 棵、固定小物 ${FIXED_PROPS.length} 個、貓 ${CATS.length} 隻、街上走動的人 ${nw} 位、狗 ${ANIMALS.filter(a => a.kind === 'dog').length} 隻、車 ${VEH.length} 台、臨街房子門口 ${doors} 個`,
+    `房子門前的小物（盆栽、腳踏車、水桶…）共 ${PLACE.slots} 個位置，其中 ${PLACE.doorClutter} 個原本會擋到門口，已改成空著；地上冷氣室外機 ${PLACE.acDoor} 台移開門口、${PLACE.acFloat} 台原本浮在斜坡上方，已貼地`,
+    `電線桿 ${placeFix.polesMoved} 支原本擋門口或站在路中間，已移到路邊；路人有 ${placeFix.walkerDropped} 條路線找不到不撞東西的走法，已取消`, `門口走不到的房子：${doorBad} 間`, '', '發現的問題：' + (bad.length ? '' : '沒有'), ...Object.entries(tally).map(([k, v]) => `  ${k} ${v} 處`), '', ...bad);
+  const txt = out.join('\n'); console.log(txt.slice(0, 1500));
+  if (window.__save) await window.__save('placecheck.txt', 'data:text/plain;base64,' + btoa(unescape(encodeURIComponent(txt))));
 }
 function roleOfName(st) { const n = st.name || ''; if (!st.shop) return '住家'; if (/焼鳥|おでん|蕎麦|寿司|居酒屋|天ぷら|うどん|スナック|BAR|カラオケ/.test(n)) return '小吃店'; if (/茶寮|喫茶|珈琲|甘味/.test(n)) return '咖啡茶館'; if (/旅館/.test(n)) return '旅館'; if (/理容/.test(n)) return '理髮店'; return '商店'; }
 // offline walkthrough video: render frames along a scripted path (used only to make a preview video)
@@ -803,15 +1061,31 @@ async function video() {
 }
 async function tourTest() { // offline check of the guided walk: step it with a fixed clock, save one frame per stop
   if (lifeP) await lifeP; startTour(); const dt = 0.2; let last = -1, n = 0;
-  while (tour && n < 6000) { n++; tourStep(dt); updateDoors(dt); updatePeople(dt); updateSky(dt, camera.position, n * dt); updateAnimals(dt, camera.position); updateVehicles(dt, camera.position);
+  while (tour && n < 6000) { n++; tourStep(dt); updateDoors(dt); updatePeople(dt); updateSky(dt, camera.position, n * dt); updateAnimals(dt, camera.position); updateVehicles(dt, camera.position); updateMeal(dt); updateFlow(dt); updateSwings(dt); updateRiverNight(dt, n * 200);
     if (!tour) break;
-    camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld(); for (let r = 0; r < 3; r++) schedule();
+    camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); updateThird(dt); camera.updateMatrixWorld(); for (let r = 0; r < 3; r++) schedule();
     if (tour.phase === 'hold' && tour.i !== last && tour.hold < 0.5) { last = tour.i; for (let r = 0; r < 80; r++) { schedule(); if (fineIdle) break; } updatePeople(0.05); renderer.render(scene, camera); _cap = tour.st.cap; _ov = null; if (seat) _ov = { btn: '站起來' }; await window.__save(`t${String(tour.i).padStart(2, '0')}.jpg`, frameWithBubble()); console.log('tour stop', tour.i, pos.x.toFixed(1), pos.y.toFixed(1), pos.z.toFixed(1)); } }
 }
+async function auditShots() { // walk every street, one picture every 25 m, alternating directions; log what is near each
+  if (lifeP) await lifeP; const pts = [];
+  for (const st of STREETS) {
+    if (st.poly) { st.poly.forEach((q, i) => { if (i % 2 === 0 && i + 1 < st.poly.length) pts.push([q[0], q[1], Math.atan2(-(st.poly[i + 1][0] - q[0]), -(st.poly[i + 1][1] - q[1])), st.id]); }); continue; }
+    const along = st.x1 - st.x0 > st.z1 - st.z0, L = along ? st.x1 - st.x0 : st.z1 - st.z0, n = Math.max(1, Math.round(L / 25));
+    for (let k = 0; k < n; k++) { const a = (along ? st.x0 : st.z0) + (k + 0.5) * L / n, c = along ? (st.z0 + st.z1) / 2 : (st.x0 + st.x1) / 2, x = along ? a : c, z = along ? c : a, fw = k % 2 === 0;
+      pts.push([x, z, along ? (fw ? -Math.PI / 2 : Math.PI / 2) : (fw ? Math.PI : 0), st.id + '_' + k]); }
+  }
+  const from = +(Q.get('from') || 0), to = +(Q.get('to') || pts.length);
+  for (let i = from; i < Math.min(to, pts.length); i++) { const [x, z, yw, nm] = pts[i]; pos.set(x, H(x, z) + 1.6, z); yaw = yw; pitch = 0.0; camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld();
+    for (let r = 0; r < 150; r++) { schedule(); if (fineIdle) break; } updatePeople(0.1); updateAnimals(0.1, camera.position); renderer.render(scene, camera); _cap = i + ' ' + nm + ' (' + x.toFixed(0) + ',' + z.toFixed(0) + ')'; _ov = null; talking = null;
+    await window.__save(`a${String(i).padStart(3, '0')}.jpg`, frameWithBubble()); }
+  console.log('audit points ' + pts.length);
+}
 async function shots() {
+  if (Q.has('auditshots')) { await auditShots(); window.__shotsDone = true; return; }
   if (Q.has('tourtest')) { await tourTest(); window.__shotsDone = true; return; }
   if (Q.has('video')) { await video(); window.__shotsDone = true; return; }
   if (Q.has('audit')) { await audit(); window.__shotsDone = true; return; }
+  if (Q.has('placecheck')) { await placeCheck(); window.__shotsDone = true; return; }
   prog(0.8, '2K 材質'); await streamHiTextures((n, t) => { texDone = n; if (n === t) loadInfo.texAll = Math.round(performance.now() - T0); });
   const list = (Q.get('spots') || '').split(',').filter(Boolean).map(Number);
   let todo = list.length ? list.map(i => spots[i]) : spots;
@@ -843,10 +1117,11 @@ async function shots() {
     for (let it = 0; it < 400; it++) { schedule(); if (fineIdle) break; }
     for (let it = 0; it < 10; it++) schedule();
     if (Q.has('ppltest') && !window.__pt) { window.__pt = 1; const clipsT = ['Idle_Loop', 'Walk_Loop', 'Sitting_Idle_Loop', 'GroundSit_Idle_Loop', 'Counter_Idle_Loop', 'Consume', 'Bandage_Loop']; clipsT.forEach((cl, k) => { const P = makePerson({ seed: k + 1, clip: cl, outfit: ['casual', 'cook', 'kimono', 'shop'][k % 4], pos: new THREE.Vector3(-1.5 + k * 0.5, H(0, 37), 37 - (k % 2) * 0.6), yaw: 0 }); if (P) { scene.add(P.obj); persons.add(P); } }); }
-    updatePeople(0.4);
-    renderer.render(scene, camera); await new Promise(r => setTimeout(r, 300)); renderer.render(scene, camera);
+    updatePeople(0.4); updateRiverNight(0.4, 12345);
+    fogForHeight(); renderer.render(scene, camera); await new Promise(r => setTimeout(r, 300)); renderer.render(scene, camera);
     const i = renderer.info;
     if (Q.has('callbd')) { const bd = {}; scene.traverseVisible(o => { if (!o.isMesh && !o.isBatchedMesh) return; if (o.frustumCulled && o.geometry && o.geometry.boundingSphere) { sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (!frustum.intersectsSphere(sph)) return; } const t = (o.isBatchedMesh ? 'B' : o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'P' : 'M') + ':' + (o.userData.key || o.material.name || o.material.type); bd[t] = (bd[t] || 0) + 1; }); { const inSet = new Set([...persons].map(P => P.obj)); let orphan = 0, vis = 0, parts = 0; scene.traverse(o => { if (o.isSkinnedMesh) { parts++; let r = o; while (r.parent && r.parent !== scene) r = r.parent; if (!inSet.has(r)) orphan++; } }); console.log('PPL persons ' + persons.size + ' skinned ' + parts + ' orphan ' + orphan); }
+      { const own = {}; scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh) return; let r = o, tag = ''; while (r.parent && r.parent !== scene) { if (Object.keys(r.userData).length) tag = Object.keys(r.userData).join('+'); r = r.parent; } if (!tag) tag = Object.keys(r.userData).join('+') || ('top:' + (r.type) + ':' + r.children.length); own[tag] = (own[tag] || 0) + 1; }); console.log('OWN ' + JSON.stringify(own)); }
       console.log('BD ' + Object.entries(bd).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ')); }
     console.log(`spot ${s.n}: ${(i.render.triangles / 1e6).toFixed(2)}M tris, ${i.render.calls} calls, fine ${fineCount}, people ${Math.min(MAX_PPL, pplVis.length)}, pools ${Object.keys(pools).length}`);
     if (Q.has('dbg')) { const b = { mesh: 0, inst: 0, obj: 0, batched: 0 }; const keys = {}; scene.traverse(o => { if (!o.visible) return; if (o.isBatchedMesh) b.batched++; else if (o.isInstancedMesh) { b.inst++; } else if (o.isMesh) { b.mesh++; const k = (o.material && (o.material.name || o.material.type)); keys[k] = (keys[k] || 0) + 1; } }); console.log('dbg', JSON.stringify(b), JSON.stringify(keys)); if (MAT.shade && window.__save) await window.__save('atlas.png', MAT.shade.map.image.toDataURL());

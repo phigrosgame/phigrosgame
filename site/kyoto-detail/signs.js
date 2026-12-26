@@ -90,6 +90,9 @@ export function carvedBoard(sink, M, str, o = {}) {
     sink.g(fm).cbox(at(M, 0, -ph / 2 - fw / 2, fd / 2 - 0.01), pw + fw * 2, fw, fd, 0.008);
     sink.g(fm).cbox(at(M, pw / 2 + fw / 2, 0, fd / 2 - 0.01), fw, ph, fd, 0.008);
     sink.g(fm).cbox(at(M, -pw / 2 - fw / 2, 0, fd / 2 - 0.01), fw, ph, fd, 0.008);
+    // carved bead inside the frame and brass corner fittings
+    const bd = 0.012; for (const [x, y, w2, h2] of [[0, ph / 2 - bd, pw, bd], [0, -ph / 2 + bd, pw, bd], [pw / 2 - bd, 0, bd, ph], [-pw / 2 + bd, 0, bd, ph]]) sink.g(fm).cbox(at(M, x, y, d + 0.004), w2, h2, 0.012, 0.004);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { sink.g('brass').cbox(at(M, sx * (pw / 2 + fw / 2), sy * (ph / 2 + fw / 2), fd - 0.005), fw * 1.6, fw * 1.6, 0.008, 0.004); sink.g('brass').cyl(at(M, sx * (pw / 2 + fw / 2), sy * (ph / 2 + fw / 2), fd, Math.PI / 2, 0, 0), 0.008, 0.008, 0.01, 8); }
     if (o.roof) { // little roof on top (屋根付き看板)
       sink.g('dark').cbox(at(M, 0, ph / 2 + fw + 0.05, 0.08, -0.25, 0, 0), pw + 0.4, 0.035, 0.24, 0.006);
       sink.g('dark').cbox(at(M, 0, ph / 2 + fw + 0.05, -0.08, 0.25, 0, 0), pw + 0.4, 0.035, 0.24, 0.006);
@@ -176,3 +179,15 @@ export const SHOPS = [
   ['茶寮 月見', 'serif'], ['豆腐 白川屋', 'serif'], ['湯葉', 'serif'], ['古書 青木', 'serif'], ['喫茶 ソラ', 'sans'], ['京扇子', 'serif'], ['珈琲', 'serif'],
   ['焼鳥', 'serif'], ['おでん', 'serif'], ['旅館 鶴の家', 'serif'], ['呉服', 'serif'], ['漬物', 'serif'], ['甘味処', 'serif'], ['蕎麦', 'serif'], ['京焼', 'serif'], ['香', 'serif'], ['箸', 'serif'], ['米', 'serif'], ['骨董', 'serif'], ['薬', 'sans'], ['酒', 'serif'], ['理容', 'sans'], ['煙草', 'sans'], ['寿司', 'serif'], ['居酒屋', 'serif'], ['天ぷら', 'serif'], ['うどん', 'serif'],
 ];
+// draw text onto a 2D canvas from the same font outlines (so canvas textures don't depend on the visitor's fonts);
+// (cx, cy) = centre of the text block in canvas pixels, size = character size in pixels
+export function canvasText(ctx, str, font, cx, cy, size, vertical = false, stretchX = 1, stretchY = 1) {
+  if (!GLYPHS) return;
+  const L = layout(str, font, size, vertical); const k = size / 1000;
+  ctx.beginPath();
+  for (const it of L.items) for (const s of it.g.s) for (const c of [s.o, ...s.h]) {
+    for (let i = 0; i < c.length; i += 2) { const X = cx + (it.x + c[i] * k) * stretchX, Y = cy - (it.y + c[i + 1] * k) * stretchY; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+    ctx.closePath();
+  }
+  ctx.fill('nonzero');
+}

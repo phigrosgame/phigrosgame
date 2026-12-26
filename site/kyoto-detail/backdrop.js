@@ -42,6 +42,29 @@ export function makeBackdrop(hazeHex = 0xbfd0de) {
       const base = r() < 0.5 ? 0x9aa0a4 : r() < 0.5 ? 0xb4ada2 : 0x7f8a92; c.set(base).lerp(haze, 0.35 + 0.55 * (d - 360) / 560); im.setColorAt(k, c);
     }
     im.renderOrder = -1; im.frustumCulled = false; grp.add(im); }
+  // the town carries on all around: ground with a hole where the real town is, then rows of low houses with pitched
+  // roofs (two instanced meshes), greener and hazier with distance, so the edge of the map reads as more city, not sea
+  { const TB = { x0: -246, x1: 126, z0: -173, z1: 129 };
+    const sh = new THREE.Shape(); sh.absarc(C.x, -C.z, 345, 0, Math.PI * 2, false);
+    const hole = new THREE.Path(); hole.moveTo(TB.x0, -TB.z0); hole.lineTo(TB.x0, -TB.z1); hole.lineTo(TB.x1, -TB.z1); hole.lineTo(TB.x1, -TB.z0); hole.closePath(); sh.holes.push(hole);
+    const g = new THREE.ShapeGeometry(sh, 48); g.rotateX(-Math.PI / 2);
+    const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5f6656).lerp(haze, 0.25), fog: true });
+    const m = new THREE.Mesh(g, gm); m.position.y = -0.25; m.renderOrder = -1; m.frustumCulled = false; grp.add(m);
+    const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+    const prism = new THREE.BufferGeometry(); { const v = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5]; const idx = [0, 2, 1, 3, 4, 5, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4]; prism.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); prism.setIndex(idx); prism.computeVertexNormals(); }
+    const N = 1500, walls = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ fog: true }), N), roofs = new THREE.InstancedMesh(prism, new THREE.MeshBasicMaterial({ fog: true, side: THREE.DoubleSide }), N);
+    const M = new THREE.Matrix4(), c = new THREE.Color(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); let n = 0;
+    for (let k = 0; k < 6000 && n < N; k++) {
+      const x = -460 + r() * 820, z = -380 + r() * 740;
+      if (x > TB.x0 - 6 && x < TB.x1 + 6 && z > TB.z0 - 6 && z < TB.z1 + 6) continue;
+      const dc = Math.hypot(x - C.x, z - C.z); if (dc > 340) continue;
+      const w = 6 + r() * 7, d = 7 + r() * 5, h = 4 + r() * 3.5, rot = (r() < 0.5 ? 0 : Math.PI / 2) + (r() - 0.5) * 0.08, rise = d * 0.22;
+      q.setFromAxisAngle(Y, rot); const fade = Math.min(0.85, (dc - 120) / 260);
+      M.compose(new THREE.Vector3(x, -0.3, z), q, new THREE.Vector3(w, h, d)); walls.setMatrixAt(n, M); c.set(r() < 0.6 ? 0xb9b2a4 : r() < 0.5 ? 0xd2ccbf : 0x8f8678).multiplyScalar(0.8).lerp(haze, fade * 0.6); walls.setColorAt(n, c);
+      const qr = new THREE.Quaternion().setFromAxisAngle(Y, rot + Math.PI / 2); M.compose(new THREE.Vector3(x, -0.3 + h, z), qr, new THREE.Vector3(d + 0.6, rise, w + 0.6)); roofs.setMatrixAt(n, M);
+      c.set([0x4f555d, 0x5a6372, 0x5d5047, 0x666a6e, 0x43474b][Math.floor(r() * 5)]).lerp(haze, fade * 0.55); roofs.setColorAt(n, c); n++;
+    }
+    walls.count = roofs.count = n; for (const im of [walls, roofs]) { im.frustumCulled = false; im.renderOrder = -1; grp.add(im); } }
   grp.userData.isBackdrop = true; grp.userData.mats = []; grp.traverse(o => { if (o.material && !grp.userData.mats.includes(o.material)) grp.userData.mats.push(o.material); });
   return grp;
 }

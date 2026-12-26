@@ -5,13 +5,15 @@ import { ramenInterior, wagashiInterior, roomQuad } from './interiors.js';
 import { houseWear, houseWearCoarse } from './wear.js';
 import { machiyaRooms, modernRooms } from './rooms.js';
 let LV2 = false; // set while building the version with an open interior
-import { houseClutter } from './clutter.js';
+import { houseClutter, PLACE, doorX } from './clutter.js';
+import { eaveArms, kibana, ranma, hikite, toribusuma, oniRelief, drawKamon, drawWaveBand, crackleTexture, plankWall, clayHole } from './detail.js';
 
 // ---------- shared instanced pieces ----------
 export function initHouseParts() {
   regInst('pan', panTile(false), MAT.tile);
   regInst('panEave', panTile(true), MAT.tile);
   regInst('bamboo', bambooStick(), MAT.bamboo);
+  regInst('plankY', new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: crackleTexture(), bumpMap: crackleTexture(), bumpScale: 2.5, roughness: 0.93 })); // 燒杉 boards
   regInst('rafter', (() => { const g = new THREE.BoxGeometry(0.06, 0.075, 1); return g; })(), MAT.cedar);
 }
 function panTile(eave) {
@@ -31,7 +33,10 @@ function panTile(eave) {
   if (eave) { // 万十 bead on the trough part + round disc at the roll
     const bead = new THREE.CylinderGeometry(0.018, 0.018, W * 0.66, 10); bead.rotateZ(Math.PI / 2); bead.translate(-W / 2 + W * 0.33, -0.045, L / 2 + 0.005);
     const disc = new THREE.CylinderGeometry(0.045, 0.045, 0.02, 14); disc.rotateX(Math.PI / 2); disc.translate(-W / 2 + W * 0.84, -0.01, L / 2 + 0.01);
-    g = mergeGeos([g.toNonIndexed ? g : g, bead, disc]);
+    const parts = [g, bead, disc], dx = -W / 2 + W * 0.84, dz = L / 2 + 0.021;
+    const ring = new THREE.TorusGeometry(0.034, 0.0045, 3, 16); ring.translate(dx, -0.01, dz); parts.push(ring);
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; const b = new THREE.SphereGeometry(0.009, 6, 4); b.translate(dx + Math.cos(a) * 0.015, -0.01 + Math.sin(a) * 0.015, dz); parts.push(b); } // 巴
+    g = mergeGeos(parts);
   }
   return g;
 }
@@ -41,6 +46,7 @@ function bambooStick() {
 }
 
 // ---------- style (decided once per plot, deterministic) ----------
+const RECENT = [];
 export function styleFor(p, idx) {
   setSeed(9000 + idx * 7919);
   const s = {};
@@ -59,9 +65,9 @@ export function styleFor(p, idx) {
   s.facade = pick(['painted', 'stucco', 'concrete', 'painted']);
   s.tileTint = rr(-0.06, 0.06);
   s.lift = (idx % 2) * 0.018; s.seed = 777 + idx * 31;
-  s.entrance = 0;
-  const sh = pick(SHOPS); s.name = sh[0]; s.font = sh[1];
-  s.signs = { board: chance(0.6), hang: chance(0.45), stand: chance(0.4), raised: chance(0.3) };
+  { const nb = Math.max(2, Math.round(p.w / 1.75)); s.entrance = p.kind ? Math.floor(nb / 2) : Math.floor(rnd() * nb); } // fixed up front so doors, yards and walkers agree before the house is built
+  let sh = pick(SHOPS); for (let k = 0; k < 8 && RECENT.includes(sh[0]); k++) sh = pick(SHOPS); RECENT.push(sh[0]); if (RECENT.length > 8) RECENT.shift(); s.name = sh[0]; s.font = sh[1]; // no two shops nearby with the same name
+  s.signs = { board: chance(0.8), hang: chance(0.7), stand: chance(0.6), raised: chance(0.4) };
   if (p.kind === 'ramen') Object.assign(s, { name: '麺処 灯', font: 'serif', lower: 'shopRamen', upper: 'lattice', wood: 'dark', wall: 'clay', signs: { board: true, hang: true, stand: true, raised: false } });
   if (p.kind === 'wagashi') Object.assign(s, { name: '京菓子 小春堂', font: 'serif', lower: 'shopWagashi', upper: 'mushiko', wood: 'cedar', wall: 'stucco', signs: { board: true, hang: false, stand: true, raised: false } });
   if (p.bar) Object.assign(s, { name: pick(['スナック 夢', 'BAR', 'カラオケ', '居酒屋']), type: 'machiya2low', lower: 'barFront', signs: { neon: true } });
@@ -118,8 +124,10 @@ function noren(S, F, x, y, z, w, h, text, bg, fg) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, 512, 512); g.fillStyle = fg;
   const chars = [...text.replace(' ', '')]; const fs = Math.min(220, 430 / chars.length); g.font = `${fs}px JDSerif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  chars.forEach((ch, i) => g.fillText(ch, 256 + (i - (chars.length - 1) / 2) * fs * 1.08, 300));
+  chars.forEach((ch, i) => g.fillText(ch, 256 + (i - (chars.length - 1) / 2) * fs * 1.08, 300 + Math.min(0, 200 - fs) * -0.05));
   g.globalAlpha = 0.25; g.fillRect(0, 0, 512, 26); g.globalAlpha = 1;
+  let hsh = 0; for (const ch of text) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  drawKamon(g, 256, 100, 52, hsh % 4, fg); g.globalAlpha = 0.55; drawWaveBand(g, 0, 452, 512, 56, fg); g.globalAlpha = 1;
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: tx, side: THREE.DoubleSide, roughness: 0.95 });
   const panels = chars.length >= 3 ? 3 : 2; const pw = w / panels; const parts = [];
@@ -219,7 +227,7 @@ export function buildHouse(p, st, level) {
   if (open) S.g('plaster').box(at(F, w / 2, (y1 - 0.1 + y2) / 2, -deep / 2 - 0.4), w - 0.04, y2 - y1 + 0.1, deep - 0.8); // only the upper floor is solid
   else S.g('plaster').box(at(F, w / 2, (fl + y2) / 2, -deep / 2 - 0.4), w - 0.04, y2 - fl, deep - 0.8); // body mass
   for (const sx of [0.04, w - 0.04]) S.g(wall).box(at(F, sx, (fl + y2) / 2 + 0.1, -deep / 2), 0.08, y2 - fl + 0.2, deep); // side walls
-  if (sb > 0) frontYard(S, F, w, sb, ground, fl);
+  if (sb > 0) frontYard(S, F, w, sb, ground, fl, doorX(st, w));
   if (p.openS) sideWall(S, F, st, 0, -1, deep, fl, y1, y2, modern);
   if (p.openE) sideWall(S, F, st, w, 1, deep, fl, y1, y2, modern);
 
@@ -233,13 +241,15 @@ export function buildHouse(p, st, level) {
       const hz0 = -0.55, hy0 = y1 + 0.5, hz1 = 0.95, hy1 = y1 + 0.05;
       slopeTiles(S, F, -0.05, w + 0.05, hz0, hy0, hz1, hy1, st);
       rafters(S, F, -0.05, w + 0.05, hz0, hy0, hz1, hy1, wood);
+      eaveArms(S, F, w, Math.max(2, Math.round(w / 1.75)), y1 - 0.24, 0.16, 0.82, wood); // 腕木 + 出桁 under the 1F eave
       gutter(S, F, 0, w, hy1 - 0.12, hz1 + 0.04, chance(0.5) ? 0.25 : w - 0.25, ground(0.25));
       machiyaUpper(S, F, p, st, w, yu, y2);
       if (st.udatsu) udatsu(S, F, st, w, y1, y2);
     }
-    roofFine(S, F, w, y2, deep, st, storeys === 1);
+    roofFine(S, F, w, y2, deep, st, storeys === 1, p.openS ? 0.3 : 0.01, p.openE ? 0.3 : 0.01);
+    if (!modern) eaveArms(S, F, w, Math.max(2, Math.round(w / 2.4)), y2 - 0.6, storeys === 1 ? 0.16 : -0.5, 0.78, wood); // arms under the main eave
   }
-  additions(S, F, p, st, w, fl, y1, y2, deep, modern, storeys);
+  additions(S, F, p, st, w, fl, y1, y2, deep, modern, storeys, ground);
   shopSigns(S, F, p, st, w, fl, y1, y2, modern, storeys);
   houseClutter(S, F, p, st, w, ground, fl);
   if (!location.search.includes('nowear')) houseWear(S, F, p, st, w, fl, y1, yu, y2, deep, modern, storeys, ground);
@@ -271,9 +281,10 @@ function sideWall(S, F, st, x0, dir, deep, fl, y1, y2, modern) {
     return;
   }
   const h1 = y1 - fl;
-  S.g('yakisugi').box(at(F, xo, fl + h1 * 0.42, zc), 0.025, h1 * 0.84 + 0.3, L);
+  plankWall(S, F, zA, zB, fl - 0.15, fl + h1 * 0.84 + 0.15, xo, 'z', 0.2);
   for (let z = zA + 0.2; z < zB; z += 0.45) S.g('dark').cbox(at(F, xo + dir * 0.02, fl + h1 * 0.42, z), 0.02, h1 * 0.84 + 0.3, 0.03, 0.004);
   S.g(st.wall).box(at(F, x0 + dir * 0.005, (fl + h1 * 0.85 + y2) / 2, zc), 0.02, y2 - fl - h1 * 0.85, L);
+  if (st.wall === 'clay' || rnd() < 0.3) for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) clayHole(S, F, x0 + dir * 0.016, fl + h1 * 0.85 + rr(0.4, Math.max(0.5, y2 - fl - h1 * 0.85 - 0.5)), rr(zA + 0.6, zB - 0.6), rr(0.25, 0.5), rr(0.2, 0.4), dir); // plaster fallen off, bamboo lattice showing
   const n = Math.max(2, Math.round(L / 1.8));
   for (let k = 0; k <= n; k++) S.g(st.wood).cbox(at(F, xo + dir * 0.025, (fl + y2) / 2, zA + k * L / n), 0.06, y2 - fl, 0.12, 0.01);
   for (const y of [y1 - 0.1, y2 - 0.08]) if (y > fl + 0.5) S.g(st.wood).cbox(at(F, xo + dir * 0.03, y, zc), 0.06, 0.14, L, 0.01);
@@ -293,26 +304,28 @@ function roofCoarse(S, F, w, y2, deep, st) {
   S.g('roofslab').box(at(F, w / 2, (yR + y2 - 0.35) / 2, zR + (deep / 2 + 0.75) / 2, a, 0, 0), w + 0.5, 0.08, len);
   S.g('roofslab').box(at(F, w / 2, (yR + y2 - 0.35) / 2, zR - (deep / 2 + 0.75) / 2, -a, 0, 0), w + 0.5, 0.08, len);
 }
-function roofFine(S, F, w, y2, deep, st, low) {
+function roofFine(S, F, w, y2, deep, st, low, oS = 0.3, oE = 0.3) { // oS/oE: side overhang (none where a neighbour abuts, so a lower roof never pokes into a taller house)
+  const mx = (w + oE - oS) / 2, W2 = w + oS + oE;
   const zR = -deep / 2, run = deep / 2 + 0.85, rise = run * 0.45, yE = y2 - 0.3, yR = yE + rise;
   const zE = zR + run;
-  slopeTiles(S, F, -0.3, w + 0.3, zR, yR, zE, yE, st);
-  rafters(S, F, -0.3, w + 0.3, zE - 1.2, yE + 1.2 * rise / run, zE, yE, st.wood);
+  slopeTiles(S, F, -oS, w + oE, zR, yR, zE, yE, st);
+  rafters(S, F, -oS, w + oE, zE - 1.2, yE + 1.2 * rise / run, zE, yE, st.wood);
   // back slope: board only (rarely seen up close)
   const a = Math.atan2(rise, run), len = Math.hypot(rise, run);
-  S.g('roofslab').box(at(F, w / 2, (yR + yE) / 2 + 0.03, zR - run / 2, -a, 0, 0), w + 0.6, 0.06, len);
+  S.g('roofslab').box(at(F, mx, (yR + yE) / 2 + 0.03, zR - run / 2, -a, 0, 0), W2, 0.06, len);
   // ridge: shikkui band, noshi-gawara stack, round cap, oni at the ends
-  S.g('stucco').cbox(at(F, w / 2, yR + 0.05, zR), w + 0.6, 0.1, 0.36, 0.01);
-  for (let k = 0; k < 4; k++) S.g(st.tile).cbox(at(F, w / 2, yR + 0.13 + k * 0.045, zR), w + 0.6, 0.04, 0.3 - k * 0.025, 0.006);
-  S.g(st.tile).cyl(at(F, w / 2, yR + 0.33, zR, 0, 0, Math.PI / 2), 0.09, 0.09, w + 0.62, 14);
-  for (const sx of [-1, 1]) oni(S, at(F, sx < 0 ? -0.33 : w + 0.33, yR + 0.27, zR, 0, sx < 0 ? -Math.PI / 2 : Math.PI / 2, 0), st.tile);
+  S.g('stucco').cbox(at(F, mx, yR + 0.05, zR), W2, 0.1, 0.36, 0.01);
+  for (let k = 0; k < 4; k++) S.g(st.tile).cbox(at(F, mx, yR + 0.13 + k * 0.045, zR), W2, 0.04, 0.3 - k * 0.025, 0.006);
+  S.g(st.tile).cyl(at(F, mx, yR + 0.33, zR, 0, 0, Math.PI / 2), 0.09, 0.09, W2 + 0.02, 14);
+  for (const sx of [-1, 1]) if ((sx < 0 ? oS : oE) > 0.1) oni(S, at(F, sx < 0 ? -oS - 0.03 : w + oE + 0.03, yR + 0.27, zR, 0, sx < 0 ? -Math.PI / 2 : Math.PI / 2, 0), st.tile);
   // gable ends: plaster triangle + barge boards + edge tiles (袖瓦)
   for (const gx of [0.02, w - 0.02]) {
     const tri = new THREE.Shape(); tri.moveTo(-deep / 2 - 0.2, 0); tri.lineTo(deep / 2 + 0.2, 0); tri.lineTo(0, rise * (deep / 2 + 0.2) / run); tri.closePath();
     const tg = new THREE.ShapeGeometry(tri); const ua = tg.attributes.uv; for (let i = 0; i < ua.count; i++) ua.setXY(i, ua.getX(i), ua.getY(i));
     S.g(st.wall).add(at(F, gx, yE + 0.02, zR, 0, gx < 1 ? -Math.PI / 2 : Math.PI / 2, 0), tg); tg.dispose();
     for (const sz of [-1, 1]) {
-      const bx = gx < 1 ? -0.32 : w + 0.32;
+      if ((gx < 1 ? oS : oE) < 0.1) continue; // shared wall: no barge board
+      const bx = gx < 1 ? -oS - 0.02 : w + oE + 0.02;
       S.g(st.wood).cbox(at(F, bx, (yR + yE) / 2 - 0.08, zR + sz * run / 2, sz * a, 0, 0), 0.05, 0.22, len + 0.1, 0.01);
       for (let s = 0.2; s < len - 0.15; s += 0.235) S.g(st.tile).cyl(at(F, bx + (gx < 1 ? 0.04 : -0.04), yR - s * Math.sin(a) + 0.08, zR + sz * s * Math.cos(a), Math.PI / 2 + sz * -a, 0, 0), 0.05, 0.05, 0.24, 8);
     }
@@ -324,6 +337,7 @@ function oni(S, M, mat) { // 鬼瓦: rounded shield with horns, mon disc
   S.g(mat).add(at(M, 0, 0, -0.03), g); g.dispose();
   S.g(mat).cyl(at(M, 0, 0.05, 0.05, Math.PI / 2, 0, 0), 0.065, 0.065, 0.04, 16);
   S.g(mat).add(at(M, 0, 0.05, 0.075), new THREE.TorusGeometry(0.05, 0.008, 4, 16));
+  oniRelief(S, M, mat); toribusuma(S, at(M, 0, 0.12, 0), mat);
 }
 function udatsu(S, F, st, w, y1, y2) { // firewall wing between houses at the 2F front, with its own little tiled roof
   for (const sx of [0.08, w - 0.08]) {
@@ -333,13 +347,22 @@ function udatsu(S, F, st, w, y1, y2) { // firewall wing between houses at the 2F
     S.g('dark').cbox(at(F, sx, y1 + 0.5, 0.0), 0.2, 0.08, 1.0, 0.01);
   }
 }
-function frontYard(S, F, w, sb, ground, fl) {
+function frontYard(S, F, w, sb, ground, fl, dx) {
   S.g('gravel').box(at(F, w / 2, ground(w / 2) + 0.03, sb / 2), w, 0.06, sb);
-  for (let x = 0.4; x < w - 0.2; x += 0.62) S.g('slab').cbox(at(F, x, ground(x) + 0.07, sb * 0.55, 0, rr(-0.1, 0.1), 0), 0.48, 0.07, 0.36, 0.015);
-  // low wooden fence (竹垣 top rail + posts) at the street edge
-  for (let x = 0.05; x < w; x += 0.9) S.g('cedar').cbox(at(F, x, ground(x) + 0.45, sb - 0.05), 0.06, 0.9, 0.06, 0.008);
-  for (let x = 0.06; x < w - 0.03; x += 0.035) S.g('bamboo').cyl(at(F, x, ground(x) + 0.4, sb - 0.02), 0.012, 0.012, 0.75, 6);
-  S.g('bamboo').cyl(at(F, w / 2, ground(w / 2) + 0.8, sb, 0, 0, Math.PI / 2), 0.02, 0.02, w, 8);
+  // stepping stones from the gate to the door, plus a few loose ones
+  for (let z = sb - 0.25; z > 0.25; z -= 0.42) S.g('slab').cbox(at(F, dx + rr(-0.06, 0.06), ground(dx) + 0.07, z, 0, rr(-0.2, 0.2), 0), 0.5, 0.07, 0.34, 0.03);
+  for (let x = 0.4; x < w - 0.2; x += 0.62) if (Math.abs(x - dx) > 0.7) S.g('slab').cbox(at(F, x, ground(x) + 0.07, sb * 0.55, 0, rr(-0.1, 0.1), 0), 0.48, 0.07, 0.36, 0.015);
+  // low bamboo fence (竹垣) at the street edge, open in front of the door with two gate posts
+  const g0 = dx - 0.62, g1 = dx + 0.62;
+  const seg = (a, b) => {
+    if (b - a < 0.1) return;
+    for (let x = a; x <= b + 0.01; x += Math.max(0.3, (b - a) / Math.ceil((b - a) / 0.9))) S.g('cedar').cbox(at(F, Math.min(x, b), ground(x) + 0.45, sb - 0.05), 0.06, 0.9, 0.06, 0.008);
+    for (let x = a + 0.03; x < b - 0.02; x += 0.035) S.g('bamboo').cyl(at(F, x, ground(x) + 0.4, sb - 0.02), 0.012, 0.012, 0.75, 6);
+    S.g('bamboo').cyl(at(F, (a + b) / 2, ground((a + b) / 2) + 0.8, sb, 0, 0, Math.PI / 2), 0.02, 0.02, b - a, 8);
+    for (const y of [0.25, 0.55]) S.g('cedar').cyl(at(F, (a + b) / 2, ground((a + b) / 2) + y, sb + 0.005, 0, 0, Math.PI / 2), 0.012, 0.012, b - a, 6); // tie rails
+  };
+  seg(0.05, g0); seg(g1, w - 0.05);
+  for (const gx of [g0, g1]) if (gx > 0.05 && gx < w - 0.05) { S.g('cedar').cbox(at(F, gx, ground(gx) + 0.6, sb - 0.05), 0.11, 1.2, 0.11, 0.015); S.g('dark').cbox(at(F, gx, ground(gx) + 1.22, sb - 0.05), 0.15, 0.04, 0.15, 0.01); }
 }
 
 // ---------- machiya ground floor ----------
@@ -348,8 +371,9 @@ function machiyaLower(S, F, p, st, w, fl, y1, ground) {
   const nb = Math.max(2, Math.round(w / 1.75)); const bay = w / nb;
   for (let i = 0; i <= nb; i++) S.g(wood).cbox(at(F, i * bay, fl + h1 / 2, 0.06), 0.13, h1, 0.13, 0.012);
   S.g(wood).cbox(at(F, w / 2, y1 - 0.12, 0.07), w, 0.24, 0.17, 0.014);
+  if (p.openS) kibana(S, F, 0, y1 - 0.12, 0.07, -1, wood); if (p.openE) kibana(S, F, w, y1 - 0.12, 0.07, 1, wood); // carved beam ends at the corners
   S.g(wood).cbox(at(F, w / 2, fl + 0.05, 0.07), w, 0.1, 0.15, 0.01);
-  const entr = p.kind ? Math.floor(nb / 2) : (st.entrance = Math.floor(rnd() * nb));
+  const entr = st.entrance;
   for (let i = 0; i < nb; i++) {
     const x0 = i * bay + 0.065, x1 = (i + 1) * bay - 0.065, bw = x1 - x0, cx = (x0 + x1) / 2, ph = h1 - 0.36;
     const kind = i === entr ? 'door' : st.lower === 'mix' ? (i % 2 ? 'plaster' : 'lattice') : st.lower === 'koma' ? 'lattice' : st.lower.startsWith('shop') || st.lower === 'barFront' ? (Math.abs(i - entr) === 1 ? 'shopGlass' : 'lattice') : st.lower;
@@ -361,7 +385,7 @@ function machiyaLower(S, F, p, st, w, fl, y1, ground) {
       const ns = Math.floor(bw / 0.05);
       for (let s = 0; s < ns; s++) {
         const sx = x0 + (s + 0.5) * bw / ns; const short = s % 4 !== 0; const ytop = fl + 0.1 + ph, ybot = fl + 0.17 + (short ? ph * 0.2 : 0);
-        S.g(wood).cbox(at(F, sx, (ytop + ybot) / 2, 0.02), 0.022, ytop - ybot, 0.034, 0.004);
+        S.g(wood).cbox(at(F, sx, (ytop + ybot) / 2, 0.02), 0.022, ytop - ybot, 0.034, 0.008);
       }
       S.g(wood).cbox(at(F, cx, fl + 0.17 + ph * 0.2, 0.02), bw, 0.035, 0.05, 0.006);
       S.g(wood).cbox(at(F, cx, fl + 0.1 + ph * 0.55, 0.0), bw, 0.03, 0.03, 0.004); // hidden rail
@@ -380,7 +404,7 @@ function machiyaLower(S, F, p, st, w, fl, y1, ground) {
 
     } else { // plaster + yakisugi wainscot + inuyarai
       S.g(st.wall).box(at(F, cx, fl + (h1 - 0.24) / 2, -0.02), bw, h1 - 0.24, 0.04);
-      S.g('yakisugi').box(at(F, cx, fl + 0.5, 0.005), bw, 0.95, 0.03);
+      plankWall(S, F, x0, x1, fl + 0.025, fl + 0.975, 0.005);
       for (let x = x0 + 0.08; x < x1; x += 0.18) S.g('dark').cbox(at(F, x, fl + 0.5, 0.025), 0.03, 0.95, 0.012, 0.003); // battens
       inuyarai(S, F, x0, x1, ground((x0 + x1) / 2));
       if (chance(0.55)) { const ww = Math.min(0.95, bw * 0.6), wy = fl + 1.75; roomQuad(S, at(F, cx, wy, 0.0), ww, 0.6, 1); for (let s = 0; s < 9; s++) S.g(wood).cbox(at(F, cx - ww / 2 + (s + 0.5) * ww / 9, wy, 0.04), 0.024, 0.62, 0.03, 0.004); frameRect(S, F, cx, wy, 0.04, ww + 0.08, 0.68, 0.05, wood); }
@@ -404,6 +428,8 @@ export function plaqueMat(open) {
 }
 function entrance(S, F, p, st, x0, x1, fl, ph) {
   const bw = x1 - x0, cx = (x0 + x1) / 2, wood = st.wood;
+  const rh = ph > 2.25 ? 0.36 : 0; ph -= rh; // 欄間 band above the door
+  if (rh) ranma(S, F, cx, fl + 0.06 + ph + rh / 2, -0.2, bw - 0.02, rh - 0.06, wood, st.seed);
   const openDoor = p.kind === 'ramen' || p.kind === 'wagashi' || LV2;
   if (!openDoor) roomQuad(S, at(F, cx, fl + ph / 2 + 0.06, -0.3), bw, ph, st.shop ? 1 : 2);
   S.g('steel').box(at(F, cx, fl + 0.005, -0.18), bw, 0.012, 0.03); // rail
@@ -419,7 +445,7 @@ function entrance(S, F, p, st, x0, x1, fl, ph) {
     for (let s = 1; s < nl; s++) S.g(wood).cbox(at(F, px - (pw - 0.1) / 2 + s * (pw - 0.1) / nl, fl + 0.06 + ph * 0.62, z + 0.012), 0.018, ph * 0.62, 0.02, 0.003);
     for (let s = 1; s < 4; s++) S.g(wood).cbox(at(F, px, fl + 0.06 + ph * 0.31 + s * ph * 0.155, z + 0.012), pw - 0.1, 0.018, 0.02, 0.003);
     S.g(wood).cbox(at(F, px, fl + 0.72, z), pw - 0.1, 0.04, 0.03, 0.005);
-    S.g('brass').cyl(at(F, px + (k ? -1 : 1) * (pw / 2 - 0.1), fl + 1.0, z + 0.03, Math.PI / 2, 0, 0), 0.018, 0.018, 0.012, 12);
+    hikite(S, F, px + (k ? -1 : 1) * (pw / 2 - 0.1), fl + 1.0, z + 0.016);
     if (slide) { const g = S.build(); S = S0; const c = new THREE.Vector3(px, fl + 1.0, 0.3).applyMatrix4(F); g.userData.door = { dir: p.d.clone(), open: -(bw * 0.5 - 0.04), at: c, s: 1 }; g.position.copy(p.d).multiplyScalar(g.userData.door.open); S.obj(g); }
   }
   if (st.shop && openDoor) { // opening-hours board hanging by the door: 営業中 / 準備中, switched by main.js with the time of day
@@ -458,6 +484,7 @@ function machiyaUpper(S, F, p, st, w, yu, y2) {
       const ns = Math.floor(ww / (st.upper === 'glass' ? 0.45 : 0.075));
       for (let s = 0; s <= ns; s++) S.g(wood).cbox(at(F, cx - ww / 2 + s * ww / ns, wy, -0.54), st.upper === 'glass' ? 0.04 : 0.022, wh, 0.03, 0.004);
       frameRect(S, F, cx, wy, -0.54, ww + 0.08, wh + 0.08, 0.05, wood);
+      if (st.upper !== 'glass' && rnd() < 0.3) sudare(S, F, cx, wy, ww, wh, -0.5);
       if (st.upper === 'glass') { // wooden balcony rail with balusters
         const by = wy - wh / 2 - 0.1;
         S.g(wood).cbox(at(F, cx, by + 0.42, -0.25), ww + 0.2, 0.05, 0.06, 0.008); S.g(wood).cbox(at(F, cx, by, -0.25), ww + 0.2, 0.04, 0.06, 0.006);
@@ -468,11 +495,14 @@ function machiyaUpper(S, F, p, st, w, yu, y2) {
     }
   }
 }
-function sudare(S, F, cx, wy, ww, wh) { // rolled-down bamboo blind: many thin horizontal splints
-  const hh = wh * rr(0.4, 0.9); const top = wy + wh / 2 + 0.02;
-  for (let y = top; y > top - hh; y -= 0.012) S.g('bamboo').box(at(F, cx, y, -0.46), ww + 0.06, 0.008, 0.004);
-  for (const sx of [-0.3, 0.3]) S.g('rope').box(at(F, cx + sx * ww, top - hh / 2, -0.455), 0.006, hh, 0.006);
-  S.g('cedar').cbox(at(F, cx, top - hh, -0.46), ww + 0.08, 0.02, 0.015, 0.003);
+function sudare(S, F, cx, wy, ww, wh, z = -0.46) { // 簾: bamboo splints, brocade edging, rolled top, cords and tassels
+  const hh = wh * rr(0.4, 0.9); const top = wy + wh / 2 + 0.02; const tape = pick(['cloth4', 'cloth3', 'awnP', 'cloth1']);
+  for (let y = top - 0.04; y > top - hh; y -= 0.012) S.g('bamboo').box(at(F, cx, y + rr(-0.001, 0.001), z), ww + 0.06, 0.008, 0.004);
+  S.g(tape).box(at(F, cx, top - 0.02, z + 0.004), ww + 0.08, 0.05, 0.004);
+  for (const sx of [-1, 1]) S.g(tape).box(at(F, cx + sx * (ww / 2 + 0.035), top - hh / 2, z + 0.004), 0.025, hh, 0.004);
+  S.g('bamboo').cyl(at(F, cx, top + 0.02, z, 0, 0, Math.PI / 2), 0.022, 0.022, ww + 0.1, 10); // rolled part
+  for (const sx of [-0.3, 0.3]) { S.g('rope').box(at(F, cx + sx * ww, top - hh / 2, z + 0.006), 0.006, hh, 0.006); S.g('brass').cyl(at(F, cx + sx * ww, top + 0.06, z - 0.02), 0.008, 0.008, 0.04, 6); S.g(tape).cyl(at(F, cx + sx * ww, top - hh - 0.06, z + 0.006), 0.012, 0.02, 0.09, 6); }
+  S.g('cedar').cbox(at(F, cx, top - hh, z), ww + 0.08, 0.02, 0.015, 0.003);
 }
 
 // ---------- modern townhouse ----------
@@ -549,10 +579,10 @@ function laundry(S, F, cx, y, z, w) {
     S.g('plastic').box(at(F, x, y - 0.01, z), 0.02, 0.05, 0.02);
   }
 }
-function additions(S, F, p, st, w, fl, y1, y2, deep, modern, storeys) {
+function additions(S, F, p, st, w, fl, y1, y2, deep, modern, storeys, ground) {
   if (st.ac && !modern) { // outdoor AC unit on a wall bracket under the eave or on the ground
     if (storeys > 1 && chance(0.5)) acUnit(S, at(F, chance(0.5) ? 0.6 : w - 0.6, y1 + 0.95, -0.2));
-    else acUnit(S, at(F, w - 0.55, fl - 0.24, 0.4));
+    else { let ax = w - 0.55; const dx = doorX(st, w); if (Math.abs(ax - dx) < 1.0) { ax = 0.55; PLACE.acDoor++; } if (Math.abs(ground(ax) + 0.02 - (fl - 0.24)) > 0.05) PLACE.acFloat++; acUnit(S, at(F, ax, ground(ax) + 0.02, 0.4)); }
   }
   if (st.tin && !modern) { // corrugated tin lean-to on the roof edge / balcony shed
     const tw = Math.min(2.6, w * 0.45), x = chance(0.5) ? tw / 2 + 0.2 : w - tw / 2 - 0.2;
